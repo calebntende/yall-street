@@ -1,0 +1,124 @@
+<section class="panel performance-panel" aria-labelledby="performance-heading">
+  <div class="panel-heading performance-heading">
+    <div class="chart-heading-copy">
+      <p class="eyebrow">Portfolio performance</p>
+      <h2 id="performance-heading">{{ chartTitle }}</h2>
+      <p class="gain" [class.positive]="(periodPerformance?.change ?? 0) > 0" [class.negative]="(periodPerformance?.change ?? 0) < 0" [class.neutral]="periodPerformance?.change === 0 || !periodPerformance">
+        {{ performanceLabel }}
+      </p>
+    </div>
+
+    <div class="chart-controls-slot" aria-live="polite">
+      @if (interactionMode === 'idle') {
+        <div class="range-tabs" role="group" aria-label="Performance time range">
+          @for (range of ranges; track range) {
+            <button type="button" [class.active]="selectedRange === range" [attr.aria-pressed]="selectedRange === range" (click)="selectRange(range)">{{ range }}</button>
+          }
+        </div>
+      } @else if (interactionMode === 'hover') {
+        <div class="chart-inspection-summary hover-summary">
+          <strong>{{ interactionTimeLabel }}</strong>
+        </div>
+      } @else {
+        <div class="chart-inspection-summary range-summary" [style.--selection-color]="interactionColor">
+          <strong>{{ interactionTimeLabel }}</strong>
+          <span>{{ rangeChangeLabel }} · {{ rangePercentLabel }}</span>
+          <button type="button" class="selection-reset" (click)="resetSelection()" aria-label="Reset selected range">Reset</button>
+        </div>
+      }
+    </div>
+  </div>
+
+  <div class="chart-wrap">
+    <div class="chart-plot">
+      <div class="chart-area-wrap">
+        <svg class="performance-chart chart-interaction-surface" viewBox="0 0 700 240" preserveAspectRatio="none" role="img"
+          [attr.aria-label]="'Portfolio history for ' + selectedRange + ' range'"
+          (pointerdown)="onChartPointerDown($event)" (pointermove)="onChartPointerMove($event)"
+          (pointerup)="onChartPointerUp($event)" (pointercancel)="onChartPointerCancel($event)"
+          (pointerleave)="onChartPointerLeave()" (contextmenu)="$event.preventDefault()">
+          <defs>
+            <linearGradient id="stock-chart-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" [attr.stop-color]="interactionMode === 'hover' ? interactionColor : periodColor" stop-opacity=".14"/>
+              <stop offset="100%" [attr.stop-color]="interactionMode === 'hover' ? interactionColor : periodColor" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="stock-selection-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" [attr.stop-color]="interactionColor" stop-opacity=".18"/>
+              <stop offset="100%" [attr.stop-color]="interactionColor" stop-opacity="0"/>
+            </linearGradient>
+            @if (selectionClip) {
+              <clipPath id="stock-selected-range" clipPathUnits="userSpaceOnUse">
+                <rect [attr.x]="selectionClip.x" y="0" [attr.width]="selectionClip.width" height="240"/>
+              </clipPath>
+            }
+          </defs>
+
+          @if (chartPoints.length) {
+            @for (y of horizontalTicks; track $index) {
+              <line x1="0" [attr.y1]="y" x2="700" [attr.y2]="y" class="chart-gridline"/>
+            }
+            @if (referenceY !== null) {
+              <line x1="0" [attr.y1]="referenceY" x2="700" [attr.y2]="referenceY" class="previous-close-line"/>
+            }
+            @for (tick of xAxisTicks; track tick.timestamp) {
+              <line [attr.x1]="tick.x" [attr.y1]="chartTop" [attr.x2]="tick.x" [attr.y2]="chartBottom" class="chart-gridline"/>
+            }
+          }
+
+          @if (interactionMode === 'range' && selectionClip) {
+            <path [attr.d]="chartArea" fill="url(#stock-chart-fill)" opacity=".15"/>
+            <path [attr.d]="chartPath" fill="none" [attr.stroke]="periodColor" opacity=".24" class="chart-line"/>
+            <path [attr.d]="chartArea" fill="url(#stock-selection-fill)" clip-path="url(#stock-selected-range)"/>
+            <path [attr.d]="chartPath" fill="none" [attr.stroke]="interactionColor" clip-path="url(#stock-selected-range)" class="chart-line selected-chart-line"/>
+          } @else {
+            <path [attr.d]="chartArea" fill="url(#stock-chart-fill)"/>
+            <path [attr.d]="chartPath" fill="none" [attr.stroke]="interactionMode === 'hover' ? interactionColor : periodColor" class="chart-line"/>
+          }
+
+          @if (idleEndpoint; as endpoint) {
+            <circle [attr.cx]="endpoint.x" [attr.cy]="endpoint.y" r="4" class="chart-endpoint" [attr.fill]="periodColor"/>
+          }
+          @if (interactionMode === 'hover' && hoverCoordinate) {
+            <line [attr.x1]="hoverCoordinate.x" [attr.y1]="chartTop" [attr.x2]="hoverCoordinate.x" [attr.y2]="chartBottom" class="inspection-crosshair" [attr.stroke]="inspectionColor"/>
+            <circle [attr.cx]="hoverCoordinate.x" [attr.cy]="hoverCoordinate.y" r="6" class="inspection-marker" [attr.fill]="inspectionColor"/>
+          }
+          @if (interactionMode === 'range' && rangeCoordinates) {
+            @for (coordinate of rangeCoordinates; track $index) {
+              <line [attr.x1]="coordinate.x" [attr.y1]="chartTop" [attr.x2]="coordinate.x" [attr.y2]="chartBottom" class="inspection-crosshair" [attr.stroke]="interactionColor"/>
+              <circle [attr.cx]="coordinate.x" [attr.cy]="coordinate.y" r="6" class="inspection-marker" [attr.fill]="interactionColor"/>
+            }
+          }
+          @for (label of selectedPointLabels; track $index) {
+            <text [attr.x]="label.x" [attr.y]="interactionMode === 'hover' ? inspectionPriceY : label.y < 42 ? label.y + 21 : label.y - 12"
+              [attr.text-anchor]="inspectionLabelAnchor(label.x)" class="inspection-price" [attr.fill]="interactionColor">{{ label.text }}</text>
+          }
+        </svg>
+        @if (interactionMode === 'range' && rangeCoordinates; as coordinates) {
+          @for (handle of [{ key: 'start', name: 'Selection start', c: coordinates[0] }, { key: 'end', name: 'Selection end', c: coordinates[1] }]; track handle.key) {
+            <button type="button" class="chart-selection-handle" role="slider" [attr.aria-label]="handle.name"
+              [style.left.%]="handle.c.x / chartViewWidth * 100" [style.color]="interactionColor"
+              [attr.aria-valuetext]="interactionTimeLabel"
+              (pointerdown)="onHandlePointerDown($event, $any(handle.key))" (pointermove)="onChartPointerMove($event)"
+              (pointerup)="onChartPointerUp($event)" (pointercancel)="onChartPointerCancel($event)"
+              (keydown)="onHandleKeydown($event, $any(handle.key))"></button>
+          }
+        }
+        @if (!chartPoints.length) {
+          <p class="chart-empty-label" role="status">{{ emptyMessage }}</p>
+        }
+        <div class="chart-time-axis" aria-label="Chart time">
+          @for (tick of chartPoints.length ? xAxisTicks : []; track tick.timestamp; let index = $index) {
+            @if (tick.showLabel) {
+              <span [style.left.%]="tick.x / chartViewWidth * 100" [class.axis-start]="index === 0" [class.axis-end]="index === xAxisTicks.length - 1">{{ tick.label }}</span>
+            }
+          }
+        </div>
+      </div>
+      <div class="chart-y-axis" aria-label="Portfolio value in US dollars">
+        @for (value of chartPoints.length ? priceLabels : []; track $index) {
+          <span [style.top.%]="priceLabelTopPositions[$index]">{{ formatPrice(value) }}</span>
+        }
+      </div>
+    </div>
+  </div>
+</section>

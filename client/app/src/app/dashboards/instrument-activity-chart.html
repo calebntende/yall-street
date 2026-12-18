@@ -1,0 +1,83 @@
+@if (hasData) {
+  <div class="activity-chart">
+    <svg [attr.viewBox]="'0 0 ' + width + ' ' + height" role="img" [attr.aria-label]="ariaLabel" (mouseleave)="hover(null)">
+      <desc>Each line is one of the top instruments; hover a {{ bucketUnit }} to see completed orders for each.</desc>
+      <defs>
+        @for (line of lines; track line.symbol; let index = $index) {
+          <linearGradient [attr.id]="'area-fill-' + index" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" [attr.stop-color]="line.color" stop-opacity="0.22"/>
+            <stop offset="100%" [attr.stop-color]="line.color" stop-opacity="0"/>
+          </linearGradient>
+        }
+      </defs>
+
+      @for (tick of yTicks; track tick.label) {
+        <line class="gridline" [class.baseline]="$first" [attr.x1]="plot.left" [attr.x2]="plot.right" [attr.y1]="tick.position" [attr.y2]="tick.position"/>
+        <text class="axis-label" [attr.x]="plot.left - 12" [attr.y]="tick.position + 4" text-anchor="end">{{ tick.label }}</text>
+      }
+      @for (tick of xTicks; track tick.position) {
+        <line class="x-tick" [attr.x1]="tick.position" [attr.x2]="tick.position" [attr.y1]="plot.bottom" [attr.y2]="plot.bottom + 5"/>
+        <text class="axis-label x-label" [attr.x]="tick.position" [attr.y]="plot.bottom + 22" text-anchor="middle">{{ tick.label }}</text>
+      }
+
+      @if (hoverX !== null) {
+        <line class="crosshair" [attr.x1]="hoverX" [attr.x2]="hoverX" [attr.y1]="plot.top" [attr.y2]="plot.bottom"/>
+      }
+
+      @for (line of lines; track line.symbol; let index = $index) {
+        <path class="activity-area" [attr.d]="line.areaPath" [attr.fill]="'url(#area-fill-' + index + ')'"/>
+      }
+      @for (line of lines; track line.symbol) {
+        <path class="activity-line" [attr.d]="line.path" [attr.stroke]="line.color"/>
+        @if (hoverIndex !== null) {
+          <circle class="hover-dot" [attr.cx]="line.points[hoverIndex].x" [attr.cy]="line.points[hoverIndex].y" r="5" [attr.fill]="line.color"/>
+        }
+      }
+
+      @for (column of columns; track $index; let index = $index) {
+        <rect class="hit-area" [attr.x]="column.x" [attr.y]="plot.top" [attr.width]="column.width" [attr.height]="plot.bottom - plot.top" (mouseenter)="hover(index)"/>
+      }
+    </svg>
+
+    @if (hoverIndex !== null) {
+      <div class="tooltip" [class.flipped]="tooltipFlipped" [style.left.%]="tooltipLeft" role="status">
+        <strong>{{ tooltipLabel }}</strong>
+        @for (row of tooltipRows; track row.symbol) {
+          <span class="tooltip-row">
+            <i class="tooltip-swatch" [style.background-color]="row.color" aria-hidden="true"></i>
+            <span class="tooltip-symbol">{{ row.symbol }}</span>
+            <b>{{ row.count }}</b>
+          </span>
+        }
+      </div>
+    }
+
+    <ul class="activity-legend" aria-label="Trend line colours">
+      @for (line of lines; track line.symbol) {
+        <li><span class="legend-swatch" [style.background-color]="line.color" aria-hidden="true"></span>{{ line.symbol }}</li>
+      }
+    </ul>
+
+    <details class="activity-table-details">
+      <summary>View trend as a table</summary>
+      <div class="activity-table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Period</th>
+              @for (line of lines; track line.symbol) { <th scope="col">{{ line.symbol }}</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (label of bucketLabels; track $index; let row = $index) {
+              <tr>
+                <td>{{ label }}</td>
+                @for (line of lines; track line.symbol) { <td>{{ line.values[row] }}</td> }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+}

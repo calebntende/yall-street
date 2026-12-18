@@ -1,0 +1,167 @@
+
+<div class="shell" [class.ai-open]="aiOpen">
+<main id="overview" class="dashboard">
+  <section class="page-heading" aria-labelledby="page-title">
+    <div>
+      <h1 id="page-title">{{ viewedClient ? viewedClient + '’s account overview' : 'Account overview' }}</h1>
+    </div>
+    @if (!viewedClient) { <app-symbol-search class="header-search" /> }
+    <div class="order-action">
+      @if (!viewedClient) { <app-notification-center /> }
+      @if (!viewedClient) { <button class="ai-button" type="button" [attr.aria-expanded]="aiOpen" (click)="aiOpen = !aiOpen"><svg class="sparkle-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zM19 15l.9 3.1L23 19l-3.1.9L19 23l-.9-3.1L15 19l3.1-.9z"/></svg>Insights</button> }
+      @if (viewedClient) {
+        <a class="primary-button" routerLink="/admin/clients">← Back to clients</a>
+      } @else {
+        <button class="primary-button" type="button" (click)="newOrder()">＋ New order</button>
+      }
+      <span class="toast" role="status" aria-live="polite">{{ toast }}</span>
+    </div>
+  </section>
+
+  @if (!viewedClient) { <app-market-ticker /> }
+
+  @if (loading) {
+    <div class="notice" role="status">{{ viewedClient ? 'Loading ' + viewedClient + '’s account…' : 'Loading your account…' }}</div>
+  } @else if (error) {
+    <div class="notice error-notice" role="alert"><span>{{ error }}</span><button type="button" class="text-button" (click)="retry()">Try again</button></div>
+  } @else if (data; as account) {
+    <section class="summary-grid" aria-label="Account summary">
+      <article class="summary-card total-card"><div><p>Total account value</p><strong><app-rolling-price [value]="account.currentTotalAccountValue" /></strong><span>Individual brokerage</span></div></article>
+      <article class="summary-card"><p>Buying power</p><strong><app-rolling-price [value]="account.cashBalance" /></strong><span>Available to invest</span></article>
+      <article class="summary-card"><p>Daily change</p><strong [class]="changeClass(dailyChange)">{{ money(dailyChange) }}</strong><span [class]="changeClass(dailyChangePercent)">{{ percent(dailyChangePercent) }}</span></article>
+    </section>
+
+    <div class="content-grid">
+      <div class="main-column">
+        @if (viewedClient) {
+          <ng-container *ngTemplateOutlet="positionsPanel" />
+          <ng-container *ngTemplateOutlet="ordersPanel" />
+        } @else {
+        <app-stock-chart
+          [historicalPoints]="chartHistoricalPoints"
+          [intradayPoints]="chartIntradayPoints"
+          [weekPoints]="chartWeekPoints"
+          [weekSessions]="chartWeekSessions"
+          [livePoint]="chartLivePoint"
+          [selectedRange]="selectedRange"
+          [historyLoading]="chartHistoryLoading"
+          [marketSessionOpen]="account.marketSessionOpen"
+          [marketSessionClose]="account.marketSessionClose"
+          [marketSessionTradingDay]="account.marketSessionTradingDay"
+          [previousCloseValue]="account.previousCloseAccountValue"
+          (selectedRangeChange)="onChartRangeChange($event)" />
+        }
+      </div>
+
+      <aside class="side-column" aria-label="Account updates">
+        @if (viewedClient) {
+          <section class="panel side-panel" id="manage-account" aria-labelledby="manage-heading">
+            <div class="panel-heading"><div><p class="eyebrow">Administrator tools</p><h2 id="manage-heading">Manage client account</h2></div></div>
+            @if (clientAccount; as clientAcct) {
+              <dl class="account-facts">
+                <div><dt>Account number</dt><dd>{{ clientAcct.accountNumber }}</dd></div>
+                <div><dt>Account status</dt><dd><span class="account-status" [class.account-disabled]="clientAcct.status === 'DISABLED'">{{ clientAcct.status === 'ACTIVE' ? 'Active' : 'Disabled' }}</span></dd></div>
+              </dl>
+              <p class="subtle">{{ clientAcct.status === 'ACTIVE' ? 'Disabling the account suspends all trading for this client.' : 'Trading is suspended. Enable the account to let this client trade again.' }}</p>
+              <button class="primary-button account-toggle" type="button" [class.danger]="clientAcct.status === 'ACTIVE'" [disabled]="accountBusy" (click)="toggleAccountDisabled()">
+                {{ accountBusy ? 'Updating…' : (clientAcct.status === 'ACTIVE' ? 'Disable account' : 'Enable account') }}
+              </button>
+            } @else if (!accountError) {
+              <p class="subtle" role="status">Loading account details…</p>
+            }
+            <button class="primary-button account-toggle" type="button" [attr.aria-expanded]="profileOpen" (click)="toggleProfile()">
+              {{ profileOpen ? 'Hide client details' : 'View client details' }}
+            </button>
+            @if (profileOpen) {
+              @if (clientProfile; as profile) {
+                <dl class="account-facts profile-facts">
+                  <div><dt>Email</dt><dd>{{ profile.email }}</dd></div>
+                  <div><dt>Date of birth</dt><dd>{{ formatDob(profile.dateOfBirth) }}</dd></div>
+                  <div><dt>Address</dt><dd>{{ formatAddress(profile) }}</dd></div>
+                  <div><dt>Citizenship status</dt><dd>{{ citizenshipLabel(profile.citizenshipStatus) }}</dd></div>
+                </dl>
+              } @else if (profileError) {
+                <p class="error-message" role="alert">{{ profileError }}</p>
+              } @else {
+                <p class="subtle" role="status">Loading client details…</p>
+              }
+            }
+            @if (accountError) { <p class="error-message" role="alert">{{ accountError }}</p> }
+          </section>
+        } @else {
+        <section class="panel side-panel" id="watchlist" aria-labelledby="watchlist-heading">
+          <div class="panel-heading"><div><p class="eyebrow">Keep an eye on</p><h2 id="watchlist-heading">On your horizon</h2></div><span class="sparkle" aria-hidden="true">✳</span></div>
+          @if (watchlistState.error()) { <p class="error-message" role="alert">{{ watchlistState.error() }}</p> }
+          <ul class="data-list">
+            @for (item of watchlistRows; track trackWatch($index, item)) {
+              <li class="watchlist-item"><a class="watchlist-row" [routerLink]="['/stocks', item.symbol]" [attr.aria-label]="'View ' + item.symbol + ' stock details'"><div class="ticker"><strong>{{ item.symbol }}</strong><span>{{ assetName(item.symbol) }}</span></div><app-sparkline [data]="sparkSeries[item.symbol] ?? null" [positive]="(item.dailyChangePercent ?? 0) >= 0" [previousClose]="previousClose(item)" [label]="sparkLabel(item)" /><div class="ticker-value"><strong appPriceFlash [priceFlashValue]="item.currentPrice" [priceFlashReset]="priceFlashResetVersion"><app-rolling-price [value]="item.currentPrice" [resetAnimation]="priceFlashResetVersion" /></strong><span [class]="changeClass(item.dailyChangePercent)">{{ percent(item.dailyChangePercent) }}</span></div></a><button type="button" class="remove-watchlist" [disabled]="watchlistState.pending()" [attr.aria-label]="'Remove ' + item.symbol + ' from watchlist'" title="Remove from watchlist" (click)="removeWatchlist($event, item.symbol)">×</button></li>
+            } @empty { <li class="empty-state">Your watchlist is empty. <button type="button" class="search-watchlist" (click)="focusStockSearch()">Search for stocks</button></li> }
+          </ul>
+          <a class="panel-link" href="#watchlist">Explore markets <span aria-hidden="true">→</span></a>
+        </section>
+        }
+      </aside>
+    </div>
+    @if (!viewedClient) {
+      <ng-container *ngTemplateOutlet="positionsPanel" />
+      <ng-container *ngTemplateOutlet="ordersPanel" />
+    }
+<ng-template #positionsPanel>
+    <section class="panel holdings-panel" id="markets" aria-labelledby="holdings-heading">
+      <div class="panel-heading">
+        <div><p class="eyebrow">{{ viewedClient ? viewedClient + '’s portfolio' : 'Your portfolio' }}</p><h2 id="holdings-heading">Current positions</h2></div>
+        @if (account.positionsTruncated) { <span class="subtle">Showing first 1,000 positions</span> }
+      </div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Holdings table, scroll horizontally to see all columns">
+        <table>
+          <thead><tr><th scope="col">Asset</th><th scope="col">Price</th><th scope="col">Shares</th><th scope="col">Market value</th><th scope="col">Today</th></tr></thead>
+          <tbody>
+            @for (position of displayedPositions; track trackPosition($index, position)) {
+              <tr><td class="asset-cell"><strong>{{ position.symbol }}</strong><span>{{ assetName(position.symbol) }}</span></td><td><app-rolling-price appPriceFlash [priceFlashValue]="position.currentPrice" [priceFlashReset]="priceFlashResetVersion" [value]="position.currentPrice" [resetAnimation]="priceFlashResetVersion" /></td><td>{{ position.quantity | number:'1.0-4' }}</td><td><app-rolling-price [value]="position.marketValue" /></td><td [class]="changeClass(position.dailyChangePercent)">{{ percent(position.dailyChangePercent) }}</td></tr>
+            } @empty {
+              <tr><td colspan="5" class="empty-table">No positions in this account yet.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (positionPageCount > 1) {
+        <nav class="position-pagination" aria-label="Position pages">
+          <button type="button" aria-label="Previous positions" [disabled]="positionPage === 0" (click)="changePositionPage(-1)">←</button>
+          <span aria-live="polite">{{ positionRangeLabel }}</span>
+          <button type="button" aria-label="Next positions" [disabled]="positionPage >= positionPageCount - 1" (click)="changePositionPage(1)">→</button>
+        </nav>
+      }
+      @if (account.positionsTruncated) {
+        @if (viewedClient) {
+          <a class="panel-link" [routerLink]="['/admin/clients', viewedClient, 'positions']">More than 1,000 positions <span aria-hidden="true">→</span></a>
+        } @else {
+          <a class="panel-link" routerLink="/portfolio">More than 1,000 positions <span aria-hidden="true">→</span></a>
+        }
+      }
+    </section>
+</ng-template>
+<ng-template #ordersPanel>
+    <section class="panel side-panel" id="orders" aria-labelledby="orders-heading" aria-live="polite">
+      <div class="panel-heading"><div><p class="eyebrow">The paper trail</p><h2 id="orders-heading">Recent activity</h2></div></div>
+      <ul class="data-list order-list">
+        @for (order of recentOrders; track trackOrder($index, order)) {
+          <li><div class="ticker"><strong>{{ orderSide(order) }} {{ order.symbol }}</strong><span>{{ date(order.executedAt ?? order.submittedAt) }} · {{ order.quantity | number:'1.0-4' }} shares @ {{ money(order.unitPrice) }}</span></div><div class="ticker-value"><strong>{{ order.totalAmount == null ? '—' : money(order.totalAmount) }}</strong><span [class]="'order-status status-' + order.status.toLowerCase()">{{ orderStatusLabel(order) }}</span></div></li>
+        } @empty { <li class="empty-state">No orders to show yet.</li> }
+      </ul>
+      @if (viewedClient) {
+        <a class="panel-link" [routerLink]="['/admin/clients', viewedClient, 'orders']">View all trades <span aria-hidden="true">→</span></a>
+      } @else {
+        <a class="panel-link" routerLink="/orders/history">View all orders <span aria-hidden="true">→</span></a>
+      }
+    </section>
+</ng-template>
+  }
+</main>
+@if (!viewedClient) { <app-ai-panel class="ai-panel" [realtimeEnabled]="true" (closed)="aiOpen = false" /> }
+</div>
+
+<footer class="site-footer">
+  <span>Investing involves risk, including loss of principal. Market data is for demonstration only.</span>
+  <nav aria-label="Footer links"><a href="#disclosures">Disclosures</a><a href="#privacy">Privacy</a><a href="#support">Support</a></nav>
+  <span>© 2026 Y’all St.</span>
+</footer>

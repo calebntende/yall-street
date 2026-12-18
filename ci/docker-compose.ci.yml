@@ -1,0 +1,111 @@
+# Isolated, throwaway stack used only by the Jenkins pipeline (ci/scripts/*).
+# Deliberately separate from the root docker-compose.yml so developer environments are never touched:
+#   - no fixed host ports (Docker assigns free loopback ports, so concurrent builds do not collide)
+#   - no named volumes (PostgreSQL uses tmpfs, so `down` leaves nothing behind)
+#   - the Compose project name is unique per build (-p, set by the scripts)
+# Services mirror the root file's images and settings; optional ones are behind profiles.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: leap_trading
+      POSTGRES_USER: leap_app
+      POSTGRES_PASSWORD: ${CI_DB_PASSWORD:-ci-validate-only}
+    ports:
+      - "127.0.0.1::5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leap_app -d leap_trading"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  server:
+    profiles: [app]
+    image: ${SERVER_IMAGE:-yall-street-server:ci}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx384m
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/leap_trading?currentSchema=leap_247
+      DB_USERNAME: leap_app
+      DB_PASSWORD: ${CI_DB_PASSWORD:-ci-validate-only}
+      JWT_SECRET: ${JWT_SECRET:-ci-validate-only-secret-0123456789abcdef0123}
+      # Market data is pointed at an unreachable local URL: CI never calls the real Fauxnance API.
+      FAUXNANCE_API_KEY: ${FAUXNANCE_API_KEY:-ci-placeholder-not-a-real-key}
+      FAUXNANCE_BASE_URL: ${FAUXNANCE_BASE_URL:-http://127.0.0.1:9/v1}
+      APP_KAFKA_ENABLED: ${APP_KAFKA_ENABLED:-false}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      WS_RELAY_ENABLED: ${WS_RELAY_ENABLED:-false}
+      WS_RELAY_HOST: rabbitmq
+      WS_RELAY_PORT: 61613
+      WS_RELAY_LOGIN: leap_ci
+      WS_RELAY_PASSCODE: ${WS_RELAY_PASSCODE:-ci-validate-only}
+      WS_ALLOWED_ORIGINS: http://localhost:4200,http://localhost:8083
+      PYTHON_INTELLIGENCE_ENABLED: ${PYTHON_INTELLIGENCE_ENABLED:-false}
+      PYTHON_INTELLIGENCE_URL: http://insights:8000
+      PYTHON_INTELLIGENCE_TIMEOUT_SECONDS: 5
+    ports:
+      - "127.0.0.1::8083"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8083/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  kafka:
+    profiles: [kafka]
+    image: apache/kafka:3.8.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:${CI_KAFKA_PORT:-9092},CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://127.0.0.1:${CI_KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx384m
+    # The host-visible port equals the advertised port so clients on the agent can connect.
+    ports:
+      - "127.0.0.1:${CI_KAFKA_PORT:-9092}:${CI_KAFKA_PORT:-9092}"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  rabbitmq:
+    profiles: [relay]
+    image: rabbitmq:3.13-management-alpine
+    command: sh -c "rabbitmq-plugins enable --offline rabbitmq_stomp && exec rabbitmq-server"
+    environment:
+      RABBITMQ_DEFAULT_USER: leap_ci
+      RABBITMQ_DEFAULT_PASS: ${WS_RELAY_PASSCODE:-ci-validate-only}
+    ports:
+      - "127.0.0.1::61613"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  insights:
+    profiles: [insights]
+    image: ${INSIGHTS_IMAGE:-yall-street-insights:ci}
+    environment:
+      INSIGHTS_HOST: 0.0.0.0
+      INSIGHTS_PORT: 8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20

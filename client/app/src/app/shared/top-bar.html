@@ -1,0 +1,45 @@
+<header class="topbar" [class.open]="menuOpen()">
+  <div class="topbar-inner">
+    <a class="brand-sign" [routerLink]="homeRoute" aria-label="Y’all St. overview">
+      <span class="brand-name">Y’all</span><span class="brand-type">ST.</span>
+    </a>
+    <button class="menu-toggle" type="button" aria-controls="sidebar-menu" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">{{ menuOpen() ? 'Close' : 'Menu' }}</button>
+    <div class="sidebar-menu" id="sidebar-menu">
+    @if (showSearch() && !isAdmin) { <app-symbol-search class="sidebar-search" /> }
+    <nav class="primary-nav" aria-label="Primary navigation">
+      @if (isAdmin) {
+        <a routerLink="/admin" routerLinkActive ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">Overview</a>
+        <a routerLink="/admin/clients" routerLinkActive ariaCurrentWhenActive="page">Order and client lookup</a>
+      } @else if (isAnalyst) {
+        <a routerLink="/analyst" routerLinkActive ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">Overview</a>
+        <a routerLink="/analyst/instruments" routerLinkActive ariaCurrentWhenActive="page">Instruments</a>
+        <a routerLink="/analyst/clients" routerLinkActive ariaCurrentWhenActive="page">Clients</a>
+        <a routerLink="/analyst/activity" routerLinkActive ariaCurrentWhenActive="page">Activity log</a>
+      } @else {
+        <a routerLink="/dashboard" [attr.aria-current]="activeTab() === 'overview' ? 'page' : null">Overview</a>
+        <a routerLink="/portfolio" [attr.aria-current]="activeTab() === 'portfolio' ? 'page' : null">Portfolio</a>
+        <a routerLink="/orders/history" [attr.aria-current]="activeTab() === 'orders' ? 'page' : null">Orders</a>
+      }
+    </nav>
+    <div class="account-actions">
+      <span class="account-select">{{ accountTypeLabel }}</span>
+      @if (!isAdmin) {
+        <a class="settings-link" routerLink="/account" [attr.aria-current]="activeTab() === 'account' ? 'page' : null">Account details</a>
+      }
+      <a class="settings-link" routerLink="/settings" [attr.aria-current]="activeTab() === 'settings' ? 'page' : null">Settings</a>
+      @if (showConnectionStatus && realtime.stale()) {
+        <span class="conn-stale" role="status">
+          {{ realtime.state() === 'offline' ? 'Data may be out of date' : 'Reconnecting…' }}
+          @if (realtime.lastUpdateAt(); as lastUpdate) {
+            · Last real-time update <time [attr.datetime]="lastUpdate | date:'yyyy-MM-ddTHH:mm:ssXXX'">{{ lastUpdate | date:'shortTime' }}</time>
+          }
+        </span>
+      }
+      <button class="signout" type="button" (click)="signOut()">Sign out</button>
+    </div>
+    </div>
+  </div>
+</header>
+@if (banner()) {
+  <div class="data-banner" role="status">{{ banner() }}</div>
+}

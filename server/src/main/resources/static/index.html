@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<!-- HOME / LOGIN PAGE (temporary test page): try register, sign in (JWT), profile and sign out.
+     Served by Spring Boot at "/". Will be replaced by the Angular client later (look & feel TBD). -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Leap Trading - Sign in</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 16px; color: #17212b; }
+    fieldset, .card { margin-bottom: 18px; padding: 18px; border: 1px solid #d8e0e8; border-radius: 10px; }
+    input { display: block; margin: 8px 0; padding: 9px; width: 100%; max-width: 420px; box-sizing: border-box; }
+    button { padding: 9px 14px; cursor: pointer; margin: 4px 6px 4px 0; }
+    pre { background: #f3f3f3; padding: 10px; min-height: 40px; white-space: pre-wrap; word-break: break-all; }
+    #status { padding: 8px; background: #eef; border-radius: 4px; }
+    #home-content { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .card h3 { margin-top: 0; }
+    .item { padding: 9px 0; border-top: 1px solid #e8edf2; }
+    .muted { color: #66717d; }
+  </style>
+</head>
+<body>
+  <h1>Leap Trading</h1>
+  <p id="status">Not signed in.</p>
+
+  <main id="auth-panel">
+    <p>Seeded accounts: <b>alice</b> (client) and <b>bob</b> (employee), password <b>password123</b>.</p>
+    <fieldset>
+      <legend>Sign in</legend>
+      <input id="l-user" placeholder="username" autocomplete="username">
+      <input id="l-pass" type="password" placeholder="password" autocomplete="current-password">
+      <button onclick="login()">Sign in</button>
+    </fieldset>
+    <fieldset>
+      <legend>Register</legend>
+      <input id="r-user" placeholder="username (3-50 chars)">
+      <input id="r-email" placeholder="email" type="email">
+      <input id="r-pass" type="password" placeholder="password (min 8 chars)">
+      <button onclick="register()">Register</button>
+    </fieldset>
+    <h3>Server response</h3>
+    <pre id="out">Nothing yet.</pre>
+  </main>
+
+  <main id="home-panel" hidden>
+    <h2 id="welcome">Your home</h2>
+    <button onclick="loadHomepage()">Refresh</button>
+    <button onclick="me()">My profile</button>
+    <button onclick="logout()">Sign out</button>
+    <div id="home-content">
+      <section class="card"><h3>Account value</h3><div id="account-summary"></div></section>
+      <section class="card"><h3>Current positions</h3><div id="positions"></div></section>
+      <section class="card"><h3>Recent trades</h3><div id="recent-trades"></div></section>
+      <section class="card"><h3>Account value history</h3><div id="portfolio-graph"></div></section>
+      <section class="card"><h3>Market indices</h3><div id="markets"></div></section>
+      <section class="card"><h3>Watchlist</h3><div id="watchlist"></div></section>
+      <section class="card"><h3>Quick menu</h3><div id="home-menu"></div></section>
+    </div>
+    <label for="g-user">Look up a user (clients can only view themselves)</label>
+    <input id="g-user" placeholder="username">
+    <button onclick="lookup()">Look up</button>
+    <pre id="home-out" hidden></pre>
+  </main>
+
+  <script>
+    // The JWT is kept in sessionStorage (cleared when the browser tab closes).
+    let token = sessionStorage.getItem('token');
+    let who = sessionStorage.getItem('who');
+
+    function showStatus() {
+      document.getElementById('status').textContent =
+        token ? 'Signed in as ' + who : 'Not signed in.';
+    }
+
+    // Sends a request (with the JWT if we have one) and shows errors or optional responses.
+    async function send(method, path, body) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!res.ok) {
+        const output = document.getElementById('home-panel').hidden
+          ? document.getElementById('out') : document.getElementById('home-out');
+        output.hidden = false;
+        output.textContent = res.status + ' ' + res.statusText + '\n' + text;
+        return null;
+      }
+      return data;
+    }
+    const val = id => document.getElementById(id).value;
+
+    function renderList(id, items, format, emptyMessage) {
+      const container = document.getElementById(id);
+      container.replaceChildren();
+      if (!items || items.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = emptyMessage;
+        container.appendChild(empty);
+        return;
+      }
+      items.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'item';
+        row.textContent = format(item);
+        container.appendChild(row);
+      });
+    }
+
+    function renderHomepage(home) {
+      document.getElementById('welcome').textContent = 'Welcome, ' + home.accountName;
+      document.getElementById('account-summary').textContent =
+        `Cash: $${home.cashBalance} · Equities: ${home.equityValue == null ? 'Unavailable (missing quote)' : '$' + home.equityValue}` +
+        ` · Total: ${home.currentTotalAccountValue == null ? 'Unavailable' : '$' + home.currentTotalAccountValue}`;
+      renderList('positions', home.currentPositions,
+        item => `${item.symbol}: ${item.quantity} shares · ${item.currentPrice == null ? 'Price unavailable' : '$' + item.currentPrice + ' / share'}` +
+          ` · market value ${item.marketValue == null ? 'unavailable' : '$' + item.marketValue}`,
+        'You have no current positions.');
+      if (home.positionsTruncated) {
+        const note = document.createElement('p');
+        note.className = 'muted';
+        note.textContent = 'Showing the first five positions; account equity value includes all positions.';
+        document.getElementById('positions').appendChild(note);
+      }
+      renderList('recent-trades', home.recentTrades,
+        trade => `${trade.side} ${trade.quantity} ${trade.symbol} @ $${trade.unitPrice} · $${trade.totalValue} · ${trade.executedAt}`,
+        'No previous trades.');
+      renderList('portfolio-graph', home.accountValueHistory,
+        point => `${point.recordedAt}: $${point.totalAccountValue} (cash $${point.cashBalance}, equities $${point.equityValue})`,
+        'Account value history is not available yet.');
+      renderList('markets', home.marketCarousel,
+        item => `${item.name} (${item.code}): ${item.value ?? 'Price unavailable'} · ${item.status}`,
+        'Market data is not connected yet.');
+      renderList('watchlist', home.watchlist,
+        item => `${item.symbol}: ${item.currentPrice ?? 'Price unavailable'} · ${item.status}`,
+        'Your watchlist is empty.');
+      renderList('home-menu', home.todoMenu, item => item.label, 'No menu items yet.');
+      document.getElementById('auth-panel').hidden = true;
+      document.getElementById('home-panel').hidden = false;
+      document.getElementById('home-out').hidden = true;
+    }
+
+    function register() {
+      send('POST', '/yall/users/register',
+        { username: val('r-user'), email: val('r-email'), password: val('r-pass') });
+    }
+    async function login() {
+      const data = await send('POST', '/yall/users/login', { username: val('l-user'), password: val('l-pass') });
+      if (data) {
+        token = data.token;
+        who = data.user.username + ' (' + data.user.role + '), token expires ' + data.expiresAt;
+        sessionStorage.setItem('token', token);
+        sessionStorage.setItem('who', who);
+        location.href = 'dashboard.html';
+      }
+    }
+    async function loadHomepage() {
+      const home = await send('GET', '/yall/home');
+      if (home) renderHomepage(home);
+    }
+    async function logout() {
+      if (token) await send('POST', '/yall/users/logout');
+      token = null; who = null;
+      sessionStorage.clear();
+      showStatus();
+      document.getElementById('home-panel').hidden = true;
+      document.getElementById('auth-panel').hidden = false;
+    }
+    async function me() {
+      const profile = await send('GET', '/yall/users/me');
+      if (profile) {
+        const output = document.getElementById('home-out');
+        output.hidden = false;
+        output.textContent = JSON.stringify(profile, null, 2);
+      }
+    }
+    async function lookup() {
+      const profile = await send('GET', '/yall/users/' + encodeURIComponent(val('g-user')));
+      if (profile) {
+        const output = document.getElementById('home-out');
+        output.hidden = false;
+        output.textContent = JSON.stringify(profile, null, 2);
+      }
+    }
+
+    showStatus();
+    if (token) loadHomepage();
+  </script>
+</body>
+</html>

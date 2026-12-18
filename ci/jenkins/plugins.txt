@@ -1,0 +1,14 @@
+workflow-aggregator
+pipeline-model-definition
+workflow-multibranch
+branch-api
+git
+github
+github-branch-source
+credentials
+credentials-binding
+junit
+timestamper
+pipeline-input-step
+build-timeout
+ws-cleanup

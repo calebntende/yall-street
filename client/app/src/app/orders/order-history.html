@@ -1,0 +1,128 @@
+<main class="history-page">
+  <section class="history-heading" aria-labelledby="history-title">
+    <div class="heading-copy">
+      <p class="eyebrow">My portfolio</p>
+      <h1 id="history-title">Order history</h1>
+    </div>
+    <a class="new-order-link" routerLink="/orders" (click)="startNewOrder()">+ New Order</a>
+    <span class="heading-divider" aria-hidden="true"></span>
+    <div class="portfolio-picker">
+      <label for="portfolio-select">Portfolio</label>
+      <select id="portfolio-select" [value]="selectedPortfolio" (change)="onPortfolioChange($any($event.target).value)" aria-describedby="portfolio-hint">
+        <option value="individual">Individual brokerage</option>
+      </select>
+      <span id="portfolio-hint">Only portfolio currently available</span>
+    </div>
+  </section>
+
+  <section class="history-panel" aria-label="Order history filters and results">
+    <nav class="status-tabs" aria-label="Filter orders by status" role="tablist">
+      @for (tab of tabs; track tab.value) {
+        <button type="button" role="tab" [attr.aria-selected]="selectedStatus === tab.value" [class.active]="selectedStatus === tab.value" (click)="selectStatus(tab.value)">{{ tab.label }}</button>
+      }
+    </nav>
+
+    <section class="date-filters" aria-label="Filter orders by date">
+      <p class="filter-intro">Listed below are your recent orders. To view more, edit the date range.</p>
+      <div class="filter-controls">
+        <label for="start-date">Start date</label>
+        <input id="start-date" type="date" [value]="draftStartDate" (change)="draftStartDate = $any($event.target).value">
+        <label for="end-date">End date</label>
+        <input id="end-date" type="date" [value]="draftEndDate" (change)="draftEndDate = $any($event.target).value">
+        <button class="apply-button" type="button" (click)="applyDateRange()">Go</button>
+      </div>
+      @if (dateError) { <p class="date-error" role="alert">{{ dateError }}</p> }
+    </section>
+
+    <section class="date-filters attribute-filters" aria-label="Filter orders by instrument, side and type">
+      <div class="filter-controls">
+        <label for="symbol-filter">Instrument</label>
+        <input id="symbol-filter" type="text" placeholder="e.g. AAPL" [value]="symbolFilter" (input)="symbolFilter = $any($event.target).value" (keydown.enter)="applyAttributeFilters()">
+        <label for="side-filter">Order side</label>
+        <select id="side-filter" [value]="sideFilter" (change)="sideFilter = $any($event.target).value; applyAttributeFilters()">
+          <option value="ALL">All</option><option value="BUY">Buy</option><option value="SELL">Sell</option>
+        </select>
+        <label for="type-filter">Instrument type</label>
+        <select id="type-filter" [value]="typeFilter" (change)="typeFilter = $any($event.target).value; applyAttributeFilters()">
+          <option value="">All</option>
+          @for (type of instrumentTypes; track type) { <option [value]="type">{{ type }}</option> }
+        </select>
+        <button class="apply-button" type="button" (click)="applyAttributeFilters()">Go</button>
+        <button class="apply-button" type="button" (click)="clearAttributeFilters()">Clear</button>
+      </div>
+    </section>
+
+    @if (cancelError) { <p class="date-error" role="alert">{{ cancelError }}</p> }
+
+    <div class="table-divider"></div>
+
+    @if (loading) {
+      <div class="table-scroll" role="status" aria-label="Loading order history">
+        <table class="order-table"><thead><tr><th>Date</th><th>Order</th><th>Symbol</th><th>Quantity</th><th>Order price</th><th>Trade price</th><th>Type</th><th>Currency</th><th>Order #</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>@for (row of [1,2,3,4,5,6,7,8,9,10]; track row) { <tr class="skeleton-row"><td colspan="11"><span></span></td></tr> }</tbody>
+        </table>
+      </div>
+    } @else if (error) {
+      <div class="state-message error-state" role="alert"><p>{{ error }}</p><button class="apply-button" type="button" (click)="loadOrders()">Retry</button></div>
+    } @else if (!orders.length) {
+      <div class="state-message empty-state" role="status">No orders found for the selected filters.</div>
+    } @else {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Order history table. Scroll horizontally to see all columns.">
+        <table class="order-table">
+          <thead><tr>
+            <th scope="col">Date</th><th scope="col">Order</th><th scope="col">Symbol</th><th scope="col" class="numeric">Quantity</th>
+            <th scope="col" class="numeric">Order price</th><th scope="col" class="numeric">Trade price</th><th scope="col">Type</th>
+            <th scope="col">Currency</th><th scope="col">Order #</th><th scope="col">Status</th><th scope="col">Actions</th>
+          </tr></thead>
+          <tbody>
+            @for (order of orders; track order.orderId) {
+              <tr>
+                <td class="date-cell">{{ date(order.submittedAt) }}</td>
+                <td>{{ orderDescription(order) }}</td>
+                <td class="symbol-cell">{{ order.symbol }}</td>
+                <td class="numeric">{{ quantity(order.quantity) }}</td>
+                <td class="numeric">{{ order.orderType === 'LIMIT' ? '$' + money(order.limitPrice) : 'MKT' }}</td>
+                <td class="numeric">{{ order.unitPrice == null ? '—' : '$' + money(order.unitPrice) }}</td>
+                <td>Equities</td><td>USD</td>
+                <td class="order-id" [title]="'Order ' + order.orderId">{{ order.orderId }}</td>
+                <td><span class="status-badge" [class]="'status-badge status-' + order.status.toLowerCase()">{{ statusLabel(order) }}</span>
+                  <ul class="status-times">@for (line of statusTimes(order); track line.label) { <li><span>{{ line.label }}</span> {{ line.value }}</li> }</ul></td>
+                <td><button class="notes-button" type="button" (click)="openNotes(order)">{{ order.notes ? 'View / Edit notes' : 'Add / View notes' }}</button>
+                  @if (order.status === 'PENDING') { <button class="notes-button cancel-order" type="button" [disabled]="cancellingId !== null" (click)="cancelOrder(order)">{{ cancellingId === order.orderId ? 'Cancelling…' : 'Cancel order' }}</button> }</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <nav class="pagination" aria-label="Order history pagination">
+      <button type="button" (click)="previousPage()" [disabled]="loading || currentPage <= 1">Previous</button>
+      <span aria-live="polite">{{ currentPage }} of {{ pageCount }}</span>
+      <button type="button" (click)="nextPage()" [disabled]="loading || currentPage >= pageCount">Next</button>
+    </nav>
+  </section>
+</main>
+
+<dialog #notesDialog class="notes-dialog" aria-labelledby="notes-title" (close)="notesOrder = null; notesError = ''">
+  @if (notesOrder; as order) {
+    <section class="notes-content">
+      <p class="eyebrow">Personal order note</p>
+      <h2 id="notes-title">{{ order.symbol }} order</h2>
+      <dl class="notes-meta">
+        <div><dt>Order identifier</dt><dd>{{ order.orderId }}</dd></div>
+        <div><dt>Order date</dt><dd>{{ date(order.submittedAt) }}</dd></div>
+      </dl>
+      <label for="order-notes">Notes</label>
+      <textarea id="order-notes" rows="7" maxlength="4000" [value]="notesDraft" (input)="notesDraft = $any($event.target).value" placeholder="Add a private note about this order…"></textarea>
+      <p class="character-count">{{ notesDraft.length }} / 4000</p>
+      @if (notesError) { <p class="date-error" role="alert">{{ notesError }}</p> }
+      <div class="notes-actions">
+        <button class="cancel-button" type="button" (click)="closeNotes()" [disabled]="savingNotes">Cancel</button>
+        <button class="apply-button" type="button" (click)="saveNotes()" [disabled]="savingNotes">{{ savingNotes ? 'Saving…' : 'Save notes' }}</button>
+      </div>
+    </section>
+  }
+</dialog>
+
+<footer class="site-footer"><span>Investing involves risk, including loss of principal. Demo orders only.</span><span>© 2026 Y’all St.</span></footer>

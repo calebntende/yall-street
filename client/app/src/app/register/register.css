@@ -1,0 +1,100 @@
+.register-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 32px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: clamp(28px, 5vw, 56px) 28px 72px;
+  position: relative;
+}
+.register-intro { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: clamp(24px, 5vw, 56px); }
+.register-intro .eyebrow { grid-column: 2; margin: 0 0 8px; align-self: end; }
+.register-intro h1 { grid-column: 2; }
+.register-intro .intro-copy { grid-column: 2; margin-top: 12px; }
+.register-intro .street-sign { grid-row: 1 / span 3; }
+.street-sign {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 245px;
+  height: 82px;
+  padding: 0 42px;
+  border-radius: 10px;
+  background: var(--color-logo);
+  box-shadow: 0 0 0 1px var(--color-logo-ring);
+  color: #fff;
+  font-family: var(--font-heading);
+}
+.street-sign { text-decoration: none; }
+.street-sign:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.street-sign::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgb(238 239 223 / 55%); border-radius: 9px; }
+.sign-name { font-size: 2.8rem; font-weight: 600; letter-spacing: -.06em; line-height: 1; }
+.sign-type { margin-left: 9px; font-size: 1.35rem; font-weight: 600; letter-spacing: .04em; }
+.eyebrow { margin: 28px 0 12px; color: var(--color-link); font-size: .75rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.register-intro h1 { margin: 0; color: var(--color-text); font-family: var(--font-heading); font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 500; letter-spacing: -.045em; line-height: 1.04; }
+.register-intro h1 em { color: var(--color-link); font-weight: 400; }
+.intro-copy { max-width: 390px; margin-top: 20px; color: var(--color-muted); font-size: 1.05rem; }
+.register-card { padding: clamp(26px, 4vw, 40px); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: 0 18px 48px rgb(17 24 39 / 7%); }
+.register-card .eyebrow { margin: 0 0 9px; }
+.register-card h2 { margin: 0; color: var(--color-text); font-family: var(--font-heading); font-size: 2rem; font-weight: 500; letter-spacing: -.025em; }
+.muted { margin: 9px 0 24px; color: var(--color-muted); }
+.privacy-note { margin: 0 0 20px; padding: 12px 14px; border-radius: 10px; background: var(--color-surface-2); color: var(--color-muted); font-size: .82rem; line-height: 1.5; }
+.register-card form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.register-card form > fieldset:first-of-type { grid-row: span 2; }
+.register-card form > .create-account, .register-card form > .register-error,
+.register-card form > .required-note, .register-card form > .registration-status { grid-column: 1 / -1; }
+.required-note { margin: 0; color: var(--color-muted); font-size: .82rem; }
+.required-note span { color: var(--color-negative); font-weight: 700; }
+.register-card fieldset { min-width: 0; margin: 0; padding: 6px 20px 20px; border: 1px solid var(--color-surface-2); border-radius: var(--radius-card); background: var(--color-surface); }
+.register-card fieldset input, .register-card fieldset select { background: var(--color-surface); }
+.register-card legend { padding: 0 8px; margin-bottom: 0; color: var(--color-text); font-family: var(--font-heading); font-size: 1.25rem; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.full-width { grid-column: 1 / -1; }
+.register-card label { display: block; margin: 13px 0 7px; color: var(--color-text); font-size: .88rem; font-weight: 600; }
+.register-card input, .register-card select { width: 100%; min-height: 46px; margin: 0; padding: 10px 13px; border: 1px solid var(--color-border); border-radius: 10px; outline: none; background: var(--color-surface); color: var(--color-text); font: inherit; }
+.register-card input:focus-visible, .register-card select:focus-visible { border-color: var(--color-brand); outline: 3px solid rgb(var(--focus-rgb) / 18%); }
+.registration-form.was-submitted input.ng-invalid, .registration-form.was-submitted select.ng-invalid { border-color: var(--color-negative); background-color: var(--color-negative-bg); }
+.register-card input.mismatch { border-color: var(--color-negative); background-color: var(--color-negative-bg); }
+.field-error { display: block; margin-top: 7px; color: var(--color-negative); font-size: .8rem; font-weight: 600; }
+.field-help { display: block; margin-top: 7px; color: var(--color-muted); font-size: .76rem; line-height: 1.4; }
+.register-card input:disabled, .register-card select:disabled { background: var(--color-surface-2); color: var(--color-muted); cursor: not-allowed; }
+.field-status { margin-left: 4px; color: var(--color-muted); font-size: .75rem; font-weight: 400; }
+.create-account { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 50px; margin: 23px 0 0; padding: 12px 17px; border: 0; border-radius: 999px; background: var(--color-brand); color: white; font: inherit; font-weight: 650; cursor: pointer; }
+.create-account:hover:not(:disabled) { background: var(--color-brand-dark); }
+.create-account:disabled { opacity: .58; cursor: not-allowed; }
+.loading-spinner { width: 19px; height: 19px; border: 2px solid rgb(255 255 255 / 35%); border-top-color: #fff; border-radius: 50%; animation: register-spin 750ms linear infinite; }
+.registration-status { margin: -8px 0 0; color: var(--color-muted); font-size: .85rem; text-align: center; }
+@keyframes register-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading-spinner { animation: none; border-top-color: transparent; } }
+.register-error, .register-success, .signin-note { margin: 15px 0 0; font-size: .9rem; }
+.register-error { margin: 0; padding: 12px 15px; border: 1px solid var(--color-negative); border-radius: 10px; background: var(--color-negative-bg); color: var(--color-negative); font-weight: 600; }
+.register-success { color: var(--color-link); }
+.signin-note { color: var(--color-muted); }
+.register-card a { color: var(--color-link); font-weight: 650; }
+.register-card a.login-return, .register-card a.login-return:hover { color: #fff; }
+.registration-complete { padding-top: 20px; text-align: center; }
+.success-check { display: grid; width: 62px; height: 62px; margin: 0 auto 17px; place-items: center; border-radius: 50%; background: var(--color-positive-bg); color: var(--color-link); font-size: 2rem; font-weight: 700; }
+.registration-complete h3 { margin: 0; color: var(--color-text); font-family: var(--font-heading); font-size: 1.7rem; font-weight: 500; }
+.registration-complete p { margin: 10px 0 0; color: var(--color-muted); line-height: 1.5; }
+.login-return { justify-content: center; text-decoration: none; }
+.register-footer { position: absolute; right: 28px; bottom: 20px; left: 28px; color: var(--color-muted); font-size: .75rem; text-align: center; }
+@media (max-width: 760px) {
+  .register-shell { grid-template-columns: 1fr; gap: 34px; max-width: 560px; padding: 28px 20px 76px; }
+  .register-intro { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .register-intro .eyebrow, .register-intro h1, .register-intro .intro-copy, .register-intro .street-sign { grid-column: 1; grid-row: auto; }
+  .register-card form { grid-template-columns: 1fr; }
+  .register-card form > fieldset:first-of-type { grid-row: auto; }
+  .street-sign { min-width: 210px; height: 70px; padding-inline: 37px; border-width: 7px; }
+  .sign-name { font-size: 2.3rem; }
+  .sign-type { font-size: 1.1rem; }
+  .register-intro .eyebrow { margin-top: 22px; }
+  .intro-copy { margin: 14px auto 0; }
+  .register-card { padding: 27px 23px; }
+  .register-footer { right: 18px; left: 18px; }
+}
+@media (max-width: 420px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .full-width { grid-column: auto; }
+}

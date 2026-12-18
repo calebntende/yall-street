@@ -1,0 +1,65 @@
+<main id="activity" class="dashboard">
+  <section class="page-heading" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">Activity log</p>
+      <h1 id="page-title">Order activity</h1>
+      <p class="market-status">Every order and what happened to it, newest first. <a class="back-link" routerLink="/analyst">← Analyst overview</a></p>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="log-heading">
+    <h2 id="log-heading" class="subheading">Orders</h2>
+    <p class="panel-description">Click an order for details.</p>
+    @if (error() && !entries().length) {
+      <div class="chart-placeholder" role="alert">
+        <p>The activity log could not be loaded.</p>
+        <button class="retry-button" type="button" (click)="load()">Try again</button>
+      </div>
+    } @else if (!entries().length && loading()) {
+      <div class="chart-placeholder" role="status"><p>Loading activity…</p></div>
+    } @else if (!entries().length) {
+      <div class="chart-placeholder" role="status"><p>No orders yet</p></div>
+    } @else {
+      <div class="ranking-table-wrap log-table-wrap">
+        <table class="ranking-table log-table">
+          <caption class="visually-hidden">Orders, newest first</caption>
+          <thead>
+            <tr><th scope="col">When</th><th scope="col">Client</th><th scope="col">Status</th><th scope="col">Side</th><th scope="col">Instrument</th><th scope="col">Type</th><th scope="col">Quantity</th><th scope="col">Price</th><th scope="col">Total</th><th scope="col">Note</th></tr>
+          </thead>
+          <tbody>
+            @for (entry of entries(); track entry.id) {
+              <tr class="log-row" tabindex="0" [attr.aria-label]="'Order details: ' + entry.username + ' ' + entry.side + ' ' + entry.symbol" (click)="selected.set(entry)" (keydown.enter)="selected.set(entry)">
+                <td><time [attr.datetime]="entry.happenedAt">{{ entry.happenedAt | date: 'MMM d, y, h:mm a' }}</time></td>
+                <th scope="row">{{ entry.username }}</th>
+                <td><span class="log-side" [ngClass]="badge(entry).kind">{{ badge(entry).label }}</span></td>
+                <td><span class="log-side" [ngClass]="entry.side === 'BUY' ? 'buy' : 'sell'">{{ entry.side === 'BUY' ? 'Buy' : 'Sell' }}</span></td>
+                <td>{{ entry.symbol }}</td>
+                <td>{{ entry.orderType === 'LIMIT' ? 'Limit · ' + (entry.limitPrice | currency) : 'Market' }}</td>
+                <td>{{ entry.quantity | number: '1.0-4' }}</td>
+                <td>{{ entry.unitPrice === null ? '—' : (entry.unitPrice | currency) }}</td>
+                <td>{{ entry.totalValue === null ? '—' : (entry.totalValue | currency) }}</td>
+                <td>{{ note(entry) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (error()) { <p class="chart-note" role="alert">More activity could not be loaded.</p> }
+      @if (nextBeforeId() !== null) {
+        <button class="retry-button" type="button" [disabled]="loading()" (click)="load()">{{ loading() ? 'Loading…' : 'Load more' }}</button>
+      } @else {
+        <p class="chart-note">That is every order.</p>
+      }
+    }
+  </section>
+</main>
+
+@if (selected(); as order) {
+  <app-analyst-order-dialog [entry]="order" (closed)="selected.set(null)" />
+}
+
+<footer class="site-footer">
+  <span>Investing involves risk, including loss of principal. Market data is for demonstration only.</span>
+  <nav aria-label="Footer links"><a href="#disclosures">Disclosures</a><a href="#privacy">Privacy</a><a href="#support">Support</a></nav>
+  <span>© 2026 Y’all St.</span>
+</footer>

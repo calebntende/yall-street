@@ -1,0 +1,130 @@
+<main id="overview" class="dashboard">
+  <section class="page-heading" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">Executive summary</p>
+      <h1 id="page-title">Analyst overview</h1>
+      <p class="market-status">What is traded, and who is trading it. Completed orders from every account.</p>
+    </div>
+    <div class="activity-range" role="group" aria-label="Time frame">
+      @for (option of rangeOptions; track option.days) {
+        <button type="button" [class.active]="days() === option.days" [attr.aria-pressed]="days() === option.days" [attr.aria-label]="option.name" (click)="selectRange(option.days)">{{ option.label }}</button>
+      }
+    </div>
+  </section>
+
+  @if (error()) {
+    <section class="panel"><div class="chart-placeholder" role="alert">
+      <p>The overview could not be loaded.</p>
+      <button class="retry-button" type="button" (click)="retry()">Try again</button>
+    </div></section>
+  } @else {
+    <section class="summary-grid" aria-label="Key figures">
+      <article class="summary-card"><p>Completed orders · {{ selectedRange().name }}</p><strong>{{ ranking() ? ranking()!.totalExecutions : '—' }}</strong><span>@if (orderChange(); as change) { <b class="card-delta" [class.up]="change.kind === 'up'" [class.down]="change.kind === 'down'">{{ change.text }}</b> vs {{ selectedRange().previous }} } @else { Filled orders only }</span></article>
+      <article class="summary-card"><p>Instruments traded</p><strong>{{ ranking() ? ranking()!.instruments.length : '—' }}</strong><span>Traded at least once, {{ selectedRange().name.toLowerCase() }}</span></article>
+      <article class="summary-card"><p>Top instrument class</p><strong>{{ topClass() ? topClass()!.assetClass : '—' }}</strong><span>@if (topClass()) { {{ topClass()!.sharePercent }}% of completed orders } @else { Trading volume by class }</span></article>
+      <article class="summary-card"><p>Active traders</p><strong>{{ segments() ? segments()!.activeTraders + ' of ' + segments()!.totalAccounts : '—' }}</strong><span>Accounts with an order, {{ selectedRange().name.toLowerCase() }}</span></article>
+    </section>
+
+    <div class="content-grid">
+      <div class="main-column">
+        <section class="panel" aria-labelledby="recent-heading">
+          <p class="eyebrow">Activity log</p>
+          <h2 id="recent-heading">Recent activity</h2>
+          <p class="panel-description">Latest orders of any status. Not affected by the time frame.</p>
+          @if (recentFailed()) {
+            <p class="panel-description" role="alert">Recent activity could not be loaded.</p>
+          } @else if (!recent()) {
+            <div class="chart-placeholder" role="status"><p>Loading recent activity…</p></div>
+          } @else if (!recent()!.length) {
+            <p class="panel-description">No orders yet.</p>
+          } @else {
+            <ul class="log-list">
+              @for (entry of recent(); track entry.id) {
+                <li class="log-row" tabindex="0" role="button" [attr.aria-label]="'Order details: ' + entry.username + ' ' + entry.side + ' ' + entry.symbol" (click)="selected.set(entry)" (keydown.enter)="selected.set(entry)" (keydown.space)="$event.preventDefault(); selected.set(entry)">
+                  <span class="log-side" [ngClass]="badge(entry).kind">{{ badge(entry).label }}</span>
+                  <span class="log-text"><b>{{ entry.username }}</b> <span class="log-sidechip" [ngClass]="entry.side === 'BUY' ? 'buy' : 'sell'">{{ entry.side }}</span> {{ entry.quantity | number: '1.0-4' }} {{ entry.symbol }}@if (entry.unitPrice !== null) { at {{ entry.unitPrice | currency }} }<small class="log-note">{{ note(entry) }}</small></span>
+                  <time class="log-time" [attr.datetime]="entry.happenedAt">{{ entry.happenedAt | date: 'MMM d, h:mm a' }}</time>
+                </li>
+              }
+            </ul>
+          }
+          <p class="chart-note">Click an order for details.</p>
+          <a class="panel-link" routerLink="/analyst/activity">See full log →</a>
+        </section>
+
+        <section class="panel" aria-labelledby="trend-heading">
+          <div class="panel-heading">
+            <div><p class="eyebrow">Over time</p><h2 id="trend-heading">Orders and active traders</h2><p class="panel-description">Completed orders per day, and how many accounts traded.</p></div>
+          </div>
+          @if (days() === 1) {
+            <p class="chart-note">Pick 1W or longer to see activity over time.</p>
+          } @else if (trend(); as trendData) {
+            <app-instrument-activity-chart [response]="trendData" [days]="days()" subject="orders and active traders" />
+          } @else if (!loading()) {
+            <div class="chart-placeholder" role="status"><p>No completed orders in this period</p></div>
+          }
+          <a class="panel-link" routerLink="/analyst/clients">Client insights →</a>
+        </section>
+      </div>
+
+      <aside class="side-column" aria-label="Balance, movers and segments">
+        <section class="panel side-panel" aria-labelledby="balance-heading">
+          <p class="eyebrow">Buy vs sell</p>
+          <h2 id="balance-heading">Order balance</h2>
+          <p class="panel-description">Share of completed orders that were buys or sells.</p>
+          @if (buySell(); as balance) {
+            <div class="balance-bar" role="img" [attr.aria-label]="balance.buyPercent + '% buy, ' + balance.sellPercent + '% sell'">
+              @if (balance.buy) { <span class="buy" [style.flex-grow]="balance.buy" [attr.title]="balance.buy + (balance.buy === 1 ? ' buy order' : ' buy orders')"></span> }
+              @if (balance.sell) { <span class="sell" [style.flex-grow]="balance.sell" [attr.title]="balance.sell + (balance.sell === 1 ? ' sell order' : ' sell orders')"></span> }
+            </div>
+            <p class="balance-legend"><span><i class="dot buy"></i>Buy {{ balance.buyPercent }}%</span><span><i class="dot sell"></i>Sell {{ balance.sellPercent }}%</span></p>
+          } @else if (!loading()) {
+            <p class="panel-description">No orders in this period.</p>
+          }
+        </section>
+
+        <section class="panel side-panel" aria-labelledby="movers-heading">
+          <p class="eyebrow">What changed</p>
+          <h2 id="movers-heading">Biggest changes</h2>
+          <p class="panel-description">Completed orders now, compared with {{ selectedRange().previous }}.</p>
+          @if (movers().rising.length || movers().falling.length) {
+            <ul class="mover-list">
+              @for (item of movers().rising; track item.symbol) {
+                <li><div><b>{{ item.symbol }}</b><small>{{ item.before }} → {{ item.orders }} orders</small></div><span class="card-delta up">▲ {{ item.change }} more</span></li>
+              }
+              @for (item of movers().falling; track item.symbol) {
+                <li><div><b>{{ item.symbol }}</b><small>{{ item.before }} → {{ item.orders }} orders</small></div><span class="card-delta down">▼ {{ -item.change }} fewer</span></li>
+              }
+            </ul>
+          } @else if (!loading()) {
+            <p class="panel-description">Order counts are the same as before.</p>
+          }
+        </section>
+
+        <section class="panel side-panel" aria-labelledby="size-heading">
+          <p class="eyebrow">Client segments</p>
+          <h2 id="size-heading">Account size</h2>
+          @if (segments(); as data) {
+            <p class="panel-description">{{ data.totalAccounts }} client accounts</p>
+            <app-segment-bars [segments]="data.accountSize.bands" label="Accounts by size band" />
+            @if (data.accountSize.unavailable) {
+              <p class="chart-note">{{ data.accountSize.unavailable }} without a value snapshot yet. Bands are proposed.</p>
+            }
+          } @else if (!loading()) {
+            <p class="panel-description" role="alert">Client segments could not be loaded.</p>
+          }
+        </section>
+      </aside>
+    </div>
+  }
+</main>
+
+@if (selected(); as order) {
+  <app-analyst-order-dialog [entry]="order" (closed)="selected.set(null)" />
+}
+
+<footer class="site-footer">
+  <span>Investing involves risk, including loss of principal. Market data is for demonstration only.</span>
+  <nav aria-label="Footer links"><a href="#disclosures">Disclosures</a><a href="#privacy">Privacy</a><a href="#support">Support</a></nav>
+  <span>© 2026 Y’all St.</span>
+</footer>

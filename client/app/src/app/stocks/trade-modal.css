@@ -1,0 +1,46 @@
+.market-closed { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--color-warning-border); border-radius: 12px; background: var(--color-warning-bg); color: var(--color-warning-text); font-size: .82rem; line-height: 1.5; }
+.market-closed strong { display: block; color: var(--color-warning-text); }
+:host { display: contents; }
+.backdrop { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 16px; background: rgb(17 24 39 / 55%); backdrop-filter: blur(3px); }
+.dialog { width: min(620px, 95vw); max-height: min(92vh, 900px); overflow-y: auto; padding: 24px; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); box-shadow: 0 24px 50px rgb(17 24 39 / 25%); color: var(--color-text); }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.eyebrow { margin: 0 0 5px; color: var(--color-muted); font-size: .68rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+h2 { margin: 0; font: 500 1.5rem/1.2 var(--font-heading); letter-spacing: -.02em; }
+.company { margin: 4px 0 0; color: var(--color-muted); font-size: .85rem; }
+.close { width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--color-muted); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.close:hover { background: var(--color-hover); }
+.facts { margin: 16px 0 0; padding: 0; }
+.facts div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--color-divider); font-variant-numeric: tabular-nums; }
+.facts dt { color: var(--color-muted); font-size: .84rem; }
+.facts dd { margin: 0; font-size: .9rem; font-weight: 650; }
+.facts .total dd, .facts.total dd { font-size: 1.05rem; }
+label { display: block; margin-top: 16px; color: var(--color-muted); font-size: .8rem; }
+input { width: 100%; margin-top: 6px; padding: 11px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-2); color: var(--color-text); font: inherit; font-size: 1rem; box-sizing: border-box; }
+input:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 1px; }
+.error { min-height: 18px; margin: 6px 0 0; color: var(--color-negative); font-size: .78rem; }
+.note { margin: 12px 0 0; color: var(--color-muted); font-size: .78rem; line-height: 1.45; }
+.actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+button { font: inherit; }
+.primary, .secondary { min-height: 44px; padding: 0 20px; border-radius: 999px; font-size: .9rem; font-weight: 650; cursor: pointer; }
+.primary { border: 0; background: var(--color-buy); color: var(--color-on-trade); }
+.primary.sell { background: var(--color-sell); }
+.primary:hover:not(:disabled) { filter: brightness(.92); }
+.secondary { border: 1px solid var(--color-border); background: transparent; color: var(--color-text); }
+.secondary:hover:not(:disabled) { background: var(--color-hover); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.confirmation { padding-top: 20px; text-align: center; }
+.confirmation .success-mark { display: grid; width: 48px; height: 48px; place-items: center; margin: 0 auto 15px; border-radius: 50%; background: var(--color-positive-bg); color: var(--color-positive); font-size: 1.6rem; font-weight: 700; }
+.confirmation .pending-mark { background: var(--color-warning-bg); color: var(--color-warning-text); }
+.confirmation .facts { margin-top: 20px; text-align: left; }
+.confirmation .facts div { text-align: left; }
+.done-button { width: 100%; margin-top: 20px; }
+@media (max-width: 580px) { .dialog { padding: 18px 15px; border-radius: 16px; } }
+@media (prefers-reduced-motion: reduce) { .backdrop { backdrop-filter: none; } }
+.review-badges { display: flex; gap: 8px; margin: 14px 0 0; }
+.badge { padding: 3px 11px; border-radius: 999px; background: var(--color-positive-bg); color: var(--color-positive); font-size: .72rem; font-weight: 700; }
+.badge.sell { background: var(--color-negative-bg); color: var(--color-negative); }
+.badge.type { background: var(--color-surface-2); color: var(--color-inspection); border: 1px solid color-mix(in srgb, var(--color-inspection) 40%, var(--color-border)); }
+.status:empty { display: none; }
+.status { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--color-surface-2); color: var(--color-text); font-size: .82rem; line-height: 1.45; }
+.status-error { background: var(--color-negative-bg); color: var(--color-negative); }

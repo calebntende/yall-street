@@ -1,0 +1,22 @@
+{
+  "eventId": "0b4f6b9e-6a3a-4a52-9a53-0d4b1f0a0001",
+  "eventType": "ORDER_FILLED",
+  "schemaVersion": 1,
+  "occurredAt": "2026-12-03T15:00:00Z",
+  "origin": "PLACEMENT",
+  "orderId": 7,
+  "clientOrderId": "c-1",
+  "userId": 42,
+  "username": "alice",
+  "symbol": "AAPL",
+  "side": "BUY",
+  "quantity": 2,
+  "unitPrice": 100.0000,
+  "totalAmount": 200.0000,
+  "status": "EXECUTED",
+  "rejectionCode": null,
+  "rejectionReason": null,
+  "executedAt": "2026-12-03T10:00:01",
+  "orderType": "MARKET",
+  "limitPrice": null
+}

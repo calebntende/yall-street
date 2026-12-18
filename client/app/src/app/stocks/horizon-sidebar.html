@@ -1,0 +1,53 @@
+<section class="panel horizon" aria-labelledby="horizon-heading">
+  <div class="panel-heading">
+    <div><p class="eyebrow">Keep an eye on</p><h2 id="horizon-heading">On your horizon</h2></div>
+    <span class="sparkle" aria-hidden="true">✳</span>
+  </div>
+
+  @if (loading && !views.length) {
+    <ul class="rows" aria-label="Loading watchlist">
+      @for (n of [1, 2, 3, 4]; track n) {
+        <li class="row skeleton-row"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></li>
+      }
+    </ul>
+  } @else if (error && !views.length) {
+    <p class="empty" role="alert">Watchlist is unavailable right now.</p>
+  } @else if (!views.length) {
+    <div class="empty"><p>Your watchlist is empty.</p><a routerLink="/dashboard">Search for stocks</a></div>
+  } @else {
+    <ul class="rows">
+      @for (row of views; track row.symbol) {
+        <li class="horizon-item">
+          <a class="row" [routerLink]="['/stocks', row.symbol]" [class.current]="row.symbol === activeSymbol"
+            [attr.aria-label]="row.symbol + ' ' + row.name + ', ' + money(row.price) + ', ' + signed(row.percent, '%')">
+            <span class="ident"><strong>{{ row.symbol }}</strong><span>{{ row.name }}</span></span>
+            <svg class="spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+              @if (row.line) {
+                <defs>
+                  <clipPath [attr.id]="'up-' + row.symbol"><rect x="0" y="0" width="100" [attr.height]="row.referenceY"/></clipPath>
+                  <clipPath [attr.id]="'down-' + row.symbol"><rect x="0" [attr.y]="row.referenceY" width="100" [attr.height]="32 - row.referenceY"/></clipPath>
+                  <linearGradient [attr.id]="'g-up-' + row.symbol" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--color-positive)" stop-opacity=".18"/><stop offset="100%" stop-color="var(--color-positive)" stop-opacity="0"/></linearGradient>
+                  <linearGradient [attr.id]="'g-down-' + row.symbol" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--color-negative)" stop-opacity="0"/><stop offset="100%" stop-color="var(--color-negative)" stop-opacity=".18"/></linearGradient>
+                </defs>
+                <path [attr.d]="row.area" [attr.fill]="'url(#g-up-' + row.symbol + ')'" [attr.clip-path]="'url(#up-' + row.symbol + ')'"/>
+                <path [attr.d]="row.area" [attr.fill]="'url(#g-down-' + row.symbol + ')'" [attr.clip-path]="'url(#down-' + row.symbol + ')'"/>
+                <line class="ref" x1="0" x2="100" [attr.y1]="row.referenceY" [attr.y2]="row.referenceY"/>
+                <path class="line up" [attr.d]="row.line" [attr.clip-path]="'url(#up-' + row.symbol + ')'"/>
+                <path class="line down" [attr.d]="row.line" [attr.clip-path]="'url(#down-' + row.symbol + ')'"/>
+              }
+            </svg>
+            <span class="quote">
+              <app-rolling-price class="price" appPriceFlash [priceFlashValue]="row.price" [priceFlashReset]="priceFlashReset" [value]="row.price" [resetAnimation]="priceFlashReset" />
+              <span class="change"
+                [class.positive]="tone(row.change) === 'positive'" [class.negative]="tone(row.change) === 'negative'" [class.neutral]="tone(row.change) === 'neutral'">{{ signed(row.change) }}</span>
+              <span class="change"
+                [class.positive]="tone(row.percent) === 'positive'" [class.negative]="tone(row.percent) === 'negative'" [class.neutral]="tone(row.percent) === 'neutral'">{{ signed(row.percent, '%') }}</span>
+            </span>
+          </a>
+          <button type="button" class="remove-watchlist" [attr.aria-label]="'Remove ' + row.symbol + ' from watchlist'"
+            title="Remove from watchlist" [disabled]="watchlistPending" (click)="remove($event, row.symbol)">×</button>
+        </li>
+      }
+    </ul>
+  }
+</section>

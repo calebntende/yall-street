@@ -1,0 +1,21 @@
+<main class="account-page">
+  <h1>Account</h1>
+  <section class="panel" aria-labelledby="account-heading">
+    <p class="eyebrow">Your details</p>
+    <h2 id="account-heading">Account details</h2>
+    <p class="lead">Your email, date of birth and address on file.</p>
+    @if (profile; as p) {
+      <dl class="details">
+        <div><dt>Username</dt><dd>{{ p.username }}</dd></div>
+        <div><dt>Email</dt><dd>{{ p.email }}</dd></div>
+        <div><dt>Date of birth</dt><dd>{{ formatDob(p.dateOfBirth) }}</dd></div>
+        <div><dt>Address</dt><dd>{{ formatAddress(p) }}</dd></div>
+        <div><dt>Citizenship status</dt><dd>{{ citizenshipLabel(p.citizenshipStatus) }}</dd></div>
+      </dl>
+    } @else if (profileError) {
+      <p class="error" role="alert">{{ profileError }}</p>
+    } @else {
+      <p class="status" role="status">Loading account details…</p>
+    }
+  </section>
+</main>

@@ -1,0 +1,32 @@
+<div class="backdrop" (click)="closed.emit()">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="order-title" (click)="$event.stopPropagation()">
+    <header>
+      <div>
+        <p class="eyebrow">Order #{{ entry().id }}</p>
+        <h2 id="order-title">{{ entry().side === 'BUY' ? 'Buy' : 'Sell' }} {{ entry().symbol }}</h2>
+      </div>
+      <button #closeButton type="button" class="close" aria-label="Close order details" (click)="closed.emit()">×</button>
+    </header>
+    <p class="chips">
+      <span class="chip" [ngClass]="badge(entry()).kind">{{ badge(entry()).label }}</span>
+      <span class="chip" [ngClass]="entry().side === 'BUY' ? 'buy' : 'sell'">{{ entry().side === 'BUY' ? 'Buy' : 'Sell' }}</span>
+    </p>
+    <p class="note">{{ note(entry()) }}</p>
+    <dl>
+      <div><dt>Client</dt><dd>{{ entry().username }}</dd></div>
+      <div><dt>Instrument</dt><dd>{{ entry().symbol }}</dd></div>
+      <div><dt>Quantity</dt><dd>{{ entry().quantity | number: '1.0-4' }}</dd></div>
+      <div><dt>Order type</dt><dd>{{ entry().orderType === 'LIMIT' ? 'Limit' : 'Market' }}</dd></div>
+      @if (entry().orderType === 'LIMIT') {
+        <div><dt>Limit price</dt><dd>{{ entry().limitPrice | currency }}</dd></div>
+      }
+      <div><dt>Fill price</dt><dd>{{ entry().unitPrice === null ? 'Not filled' : (entry().unitPrice | currency) }}</dd></div>
+      <div><dt>Total value</dt><dd>{{ entry().totalValue === null ? 'Not filled' : (entry().totalValue | currency) }}</dd></div>
+      <div><dt>Placed</dt><dd>{{ entry().placedWhileClosed ? 'While market closed' : 'During market hours' }}</dd></div>
+      <div><dt>{{ entry().status === 'EXECUTED' ? 'Filled at' : 'Last update' }}</dt><dd>{{ entry().happenedAt | date: 'MMM d, y, h:mm a' }}</dd></div>
+      @if (entry().rejectionReason) {
+        <div class="wide"><dt>Reason</dt><dd>{{ entry().rejectionReason }}</dd></div>
+      }
+    </dl>
+  </div>
+</div>

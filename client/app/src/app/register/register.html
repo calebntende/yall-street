@@ -1,0 +1,171 @@
+<main class="register-shell">
+  <section class="register-intro" aria-label="Y’all Street">
+    <a class="street-sign" routerLink="/dashboard" aria-label="Y’all St. home">
+      <span class="sign-name">Y’all</span>
+      <span class="sign-type">ST.</span>
+    </a>
+    <p class="eyebrow">A steadier way to invest</p>
+    <h1>Your money.<br><em>Your long view.</em></h1>
+    <p class="intro-copy">Create an account to start building your investing story.</p>
+  </section>
+
+  <section class="register-card" aria-labelledby="register-title">
+    <p class="eyebrow">Get started</p>
+    <h2 id="register-title">Create your account</h2>
+    <p class="muted">Register for a Y’all St. client account.</p>
+
+    @if (registered) {
+      <div class="registration-complete" role="status">
+        <span class="success-check" aria-hidden="true">✓</span>
+        <h3>Account registered</h3>
+        <p>Your account has been saved. Sign in to continue.</p>
+        <a class="create-account login-return" routerLink="/login">Back to login</a>
+      </div>
+    } @else {
+      <p class="privacy-note">
+        Your username, email, password hash, date of birth, citizenship status, and address are
+        saved and visible to administrators. Name and phone number are not sent or stored; SSN/TIN and government ID number entry is disabled until secure
+        handling is available.
+      </p>
+
+      <form #registrationForm="ngForm" class="registration-form" [attr.aria-busy]="loading"
+        [class.was-submitted]="submitted" (ngSubmit)="submit(registrationForm)">
+        <p class="required-note"><span aria-hidden="true">*</span> Required fields</p>
+        <fieldset>
+          <legend>Personal information</legend>
+          <div class="form-grid">
+            <div>
+              <label for="first-name">First name <span aria-hidden="true">*</span></label>
+              <input id="first-name" name="firstName" [(ngModel)]="firstName"
+                autocomplete="given-name" maxlength="80" required>
+            </div>
+            <div>
+              <label for="middle-name">Middle name</label>
+              <input id="middle-name" name="middleName" [(ngModel)]="middleName"
+                autocomplete="additional-name" maxlength="80">
+            </div>
+            <div>
+              <label for="last-name">Last name <span aria-hidden="true">*</span></label>
+              <input id="last-name" name="lastName" [(ngModel)]="lastName"
+                autocomplete="family-name" maxlength="80" required>
+            </div>
+            <div>
+              <label for="date-of-birth">Date of birth <span aria-hidden="true">*</span></label>
+              <input id="date-of-birth" name="dateOfBirth" [(ngModel)]="dateOfBirth"
+                type="date" autocomplete="bday" [max]="maxDateOfBirth" required
+                aria-describedby="date-of-birth-help">
+              <small id="date-of-birth-help" class="field-help">
+                Use the date picker. You must be at least 18 years old.
+              </small>
+            </div>
+            <div class="full-width">
+              <label for="citizenship">Citizenship status <span aria-hidden="true">*</span></label>
+              <select id="citizenship" name="citizenshipStatus" [(ngModel)]="citizenshipStatus" required>
+                <option value="" disabled>Select a status</option>
+                <option value="US_CITIZEN">U.S. citizen</option>
+                <option value="PERMANENT_RESIDENT">Permanent resident</option>
+                <option value="NON_RESIDENT">Non-resident</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+            <div>
+              <label for="ssn-tin">SSN or TIN <span class="field-status">Not saved</span></label>
+              <input id="ssn-tin" name="ssnTin" type="text" placeholder="Unavailable for now"
+                autocomplete="off" disabled>
+            </div>
+            <div>
+              <label for="government-id-type">Government-issued ID type <span class="field-status">Not saved</span></label>
+              <select id="government-id-type" name="governmentIdType" disabled>
+                <option selected>Unavailable for now</option>
+                <option>Driver’s license</option>
+                <option>State ID</option>
+                <option>Passport</option>
+                <option>Military ID</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="full-width">
+              <label for="government-id-number">Government-issued ID number <span class="field-status">Not saved</span></label>
+              <input id="government-id-number" name="governmentIdNumber" type="text"
+                placeholder="Unavailable for now" autocomplete="off" disabled>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Contact information</legend>
+          <div class="form-grid">
+            <div class="full-width">
+              <label for="email">Email address <span aria-hidden="true">*</span></label>
+              <input id="email" name="email" [(ngModel)]="email" type="email" autocomplete="email"
+                maxlength="100" required>
+            </div>
+            <div class="full-width">
+              <label for="phone-number">Phone number</label>
+              <input id="phone-number" name="phoneNumber" [(ngModel)]="phoneNumber"
+                type="tel" autocomplete="tel" maxlength="30">
+            </div>
+            <div class="full-width">
+              <label for="street-address">Street address</label>
+              <input id="street-address" name="streetAddress" [(ngModel)]="streetAddress"
+                autocomplete="street-address" maxlength="120">
+            </div>
+            <div>
+              <label for="city">City</label>
+              <input id="city" name="city" [(ngModel)]="city" autocomplete="address-level2" maxlength="80">
+            </div>
+            <div>
+              <label for="state">State</label>
+              <input id="state" name="state" [(ngModel)]="state" autocomplete="address-level1" maxlength="50">
+            </div>
+            <div>
+              <label for="zip-code">ZIP code</label>
+              <input id="zip-code" name="zipCode" [(ngModel)]="zipCode"
+                autocomplete="postal-code" maxlength="10">
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Account sign-in</legend>
+          <label for="username">Username <span aria-hidden="true">*</span></label>
+          <input id="username" name="username" [(ngModel)]="username" autocomplete="username"
+            minlength="3" maxlength="50" required>
+
+          <label for="password">Password <span aria-hidden="true">*</span></label>
+          <input id="password" name="password" [(ngModel)]="password" type="password"
+            autocomplete="new-password" minlength="8" maxlength="72" required
+            [class.mismatch]="passwordMismatch">
+
+          <label for="confirm-password">Confirm password <span aria-hidden="true">*</span></label>
+          <input id="confirm-password" name="confirmPassword" [(ngModel)]="confirmPassword"
+            type="password" autocomplete="new-password" required
+            [class.mismatch]="passwordMismatch" [attr.aria-invalid]="passwordMismatch">
+          @if (passwordMismatch) {
+            <small class="field-error">Passwords do not match.</small>
+          }
+        </fieldset>
+
+        @if (error) {
+          <p class="register-error" role="alert">{{ error }}</p>
+        }
+
+        <button class="create-account" type="submit" [disabled]="loading" [attr.aria-busy]="loading">
+          <span>{{ loading ? 'Creating account…' : 'Create account' }}</span>
+          @if (loading) {
+            <span class="loading-spinner" aria-hidden="true"></span>
+          } @else {
+            <span aria-hidden="true">→</span>
+          }
+        </button>
+        @if (loading) {
+          <p class="registration-status" role="status">Creating your account. This may take a few seconds.</p>
+        }
+      </form>
+
+      <p class="signin-note">Already have an account? <a routerLink="/login">Sign in</a></p>
+    }
+  </section>
+
+  <footer class="register-footer">Investing involves risk, including loss of principal. For demonstration only.</footer>
+</main>

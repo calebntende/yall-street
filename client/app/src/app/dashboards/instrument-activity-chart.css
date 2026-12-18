@@ -1,0 +1,34 @@
+:host { display: block; }
+.activity-chart { position: relative; }
+.activity-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.gridline { stroke: var(--color-divider); stroke-width: 1; stroke-dasharray: 3 5; }
+.gridline.baseline { stroke: var(--color-border); stroke-dasharray: none; }
+.x-tick { stroke: var(--color-border); stroke-width: 1; }
+.axis-label { fill: var(--color-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.x-label { font-weight: 500; }
+.activity-line { fill: none; stroke-width: 2.75; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.activity-area { pointer-events: none; }
+.crosshair { stroke: var(--color-muted); stroke-width: 1; stroke-dasharray: 4 4; opacity: .55; pointer-events: none; }
+.hover-dot { stroke: var(--color-surface); stroke-width: 2.5; pointer-events: none; }
+.hit-area { fill: transparent; }
+
+.tooltip {
+  position: absolute; top: 6px; z-index: 2; display: grid; gap: 5px; min-width: 128px; padding: 10px 12px;
+  transform: translateX(14px); border: 1px solid var(--color-border); border-radius: 10px;
+  background: var(--color-surface); box-shadow: 0 8px 24px rgb(0 0 0 / .14); font-size: .78rem; pointer-events: none;
+}
+.tooltip.flipped { transform: translateX(calc(-100% - 14px)); }
+.tooltip strong { color: var(--color-text); font-size: .8rem; }
+.tooltip-row { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; color: var(--color-muted); }
+.tooltip-row b { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.tooltip-swatch { width: 8px; height: 8px; border-radius: 50%; }
+
+.activity-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin: 10px 0 0; padding: 0; list-style: none; }
+.activity-legend li { display: flex; align-items: center; gap: 7px; color: var(--color-text); font-size: .78rem; font-weight: 600; }
+.legend-swatch { width: 18px; height: 4px; border-radius: 2px; }
+.activity-table-details { margin-top: 14px; color: var(--color-muted); font-size: .78rem; }
+.activity-table-details summary { width: fit-content; cursor: pointer; }
+.activity-table-scroll { max-height: 260px; margin-top: 10px; overflow: auto; }
+.activity-table-scroll table { width: 100%; border-collapse: collapse; text-align: left; }
+.activity-table-scroll th, .activity-table-scroll td { padding: 7px 10px; border-bottom: 1px solid var(--color-divider); }
+.activity-table-scroll td:not(:first-child), .activity-table-scroll th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,50 @@
+<main class="confirmation-page">
+  @if (confirmation; as completed) {
+    <div class="success-mark" [class.pending-mark]="isScheduled" aria-hidden="true">{{ isScheduled ? '◷' : '✓' }}</div>
+    <section class="page-heading" aria-labelledby="confirmation-title">
+      <p class="eyebrow">{{ isScheduled ? 'Order scheduled · Demo trade' : 'Order complete · Demo trade' }}</p>
+      <h1 id="confirmation-title">{{ isScheduled ? 'Your ' + (completed.side | lowercase) + ' order is scheduled' : 'Your ' + (completed.side | lowercase) + ' order is confirmed' }}</h1>
+      <p class="intro">{{ isScheduled ? (completed.message || 'The market is closed. Your order will be rechecked and executed when the market reopens.') : 'The order was executed and recorded in your account.' }}</p>
+    </section>
+
+    <div class="confirmation-layout">
+      <section class="confirmation-card" aria-labelledby="order-details-title">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">{{ isScheduled ? 'Scheduled order details' : 'Execution details' }}</p>
+            <h2 id="order-details-title">{{ completed.symbol }} · {{ completed.companyName }}</h2>
+          </div>
+          <span class="side-badge" [class.sell-badge]="completed.side === 'SELL'">{{ completed.side }}</span>
+        </div>
+
+        <dl class="order-details">
+          <div><dt>Account</dt><dd>{{ authUser }}</dd></div>
+          <div><dt>Order ID</dt><dd>{{ completed.orderId }}</dd></div>
+          <div><dt>Status</dt><dd class="status-value">{{ completed.status }}</dd></div>
+          <div><dt>Order type</dt><dd>{{ completed.orderType }}{{ completed.limitPrice === null ? '' : ' · ' + money(completed.limitPrice) }}</dd></div>
+          <div><dt>Quantity</dt><dd>{{ completed.quantity }} {{ completed.quantity === 1 ? 'share' : 'shares' }}</dd></div>
+          @if (!isScheduled && completed.unitPrice !== null) {
+            <div><dt>Execution price per share</dt><dd>{{ money(completed.unitPrice) }}</dd></div>
+          }
+          <div><dt>{{ isScheduled ? 'Submitted at' : 'Executed at' }}</dt><dd>{{ (isScheduled ? completed.submittedAt : completed.executedAt) | date:'medium' }}</dd></div>
+        </dl>
+
+        <div class="action-row">
+          <button class="secondary-button" type="button" (click)="createAnotherOrder()">Place another order</button>
+          <a class="primary-button" routerLink="/dashboard">Return to dashboard</a>
+        </div>
+      </section>
+    </div>
+
+    <p class="disclaimer">This is a simulated demo transaction. No real securities were bought or sold.</p>
+  } @else {
+    <section class="missing-confirmation" role="status" aria-labelledby="missing-title">
+      <p class="eyebrow">No order details</p>
+      <h1 id="missing-title">There is no completed order to show</h1>
+      <p class="intro">This page displays after an order has been successfully submitted. Your account has not been changed from this page.</p>
+      <a class="primary-button" routerLink="/orders">Return to orders</a>
+    </section>
+  }
+</main>
+
+<footer class="site-footer"><span>Investing involves risk, including loss of principal. Demo orders only.</span><span>© 2026 Y’all St.</span></footer>

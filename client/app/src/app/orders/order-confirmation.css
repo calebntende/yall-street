@@ -1,0 +1,47 @@
+:host { display: block; min-height: 100vh; color: var(--color-text); }
+.topbar { background: var(--color-surface); border-bottom: 1px solid var(--color-divider); }
+.topbar-inner { max-width: 1280px; min-height: 82px; margin: auto; padding: 11px 26px; display: flex; align-items: center; gap: 22px; }
+.brand-sign { position: relative; flex: 0 0 180px; height: 58px; display: flex; align-items: center; padding: 0 28px; overflow: hidden; border: 5px solid var(--color-logo); border-radius: 12px; background: linear-gradient(135deg, var(--color-logo), var(--color-logo) 65%, var(--color-logo-dark)); box-shadow: 0 5px 10px rgb(17 24 39 / 15%), inset 0 2px 3px rgb(255 255 255 / 15%); color: var(--color-on-brand); text-decoration: none; font-family: var(--font-heading); }
+.brand-sign::before { position: absolute; inset: 4px; content: ''; border: 1px solid #fff; border-radius: 7px; pointer-events: none; }
+.brand-name { font-size: 1.55rem; font-weight: 600; letter-spacing: -.06em; line-height: 1; }
+.brand-type { margin-left: 6px; font-size: .9rem; font-weight: 600; letter-spacing: .04em; }
+.brand-dot { position: absolute; top: 50%; width: 5px; height: 5px; transform: translateY(-50%); border-radius: 50%; background: var(--color-surface); }
+.brand-dot:first-child { left: 10px; } .brand-dot:last-child { right: 10px; }
+.primary-nav { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.primary-nav a { padding: 9px 11px; border-radius: 9px; color: var(--color-muted); text-decoration: none; font-size: .9rem; }
+.primary-nav a:hover, .primary-nav a[aria-current='page'] { background: var(--color-hover); color: var(--color-link); }
+.primary-nav a[aria-current='page'] { font-weight: 650; box-shadow: inset 0 -2px 0 var(--color-link); border-radius: 9px 9px 0 0; }
+.account-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; white-space: nowrap; }
+.account-select, .signout { padding: 9px 11px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-size: .84rem; }
+.signout { font: inherit; font-size: .84rem; cursor: pointer; } .signout:hover { background: var(--color-hover); }
+.confirmation-page { width: min(100% - 32px, 1040px); margin: 0 auto; padding: 34px 0 38px; }
+.success-mark { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 50%; background: var(--color-positive-bg); color: var(--color-positive); font-size: 1.6rem; font-weight: 700; }
+.success-mark.pending-mark { background: var(--color-warning-bg); color: var(--color-warning-text); }
+.page-heading { margin: 16px 0 22px; }
+.eyebrow { margin: 0 0 6px; color: var(--color-muted); font-size: .72rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+h1, h2 { margin: 0; color: var(--color-text); font-family: var(--font-heading); font-weight: 500; }
+h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); letter-spacing: -.035em; }
+h2 { font-size: clamp(1.3rem, 3vw, 1.7rem); letter-spacing: -.02em; }
+.intro { margin: 8px 0 0; color: var(--color-muted); font-size: .92rem; }
+.confirmation-layout { max-width: 760px; }
+.confirmation-card { border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: 0 16px 38px rgb(17 24 39 / 6%); }
+.confirmation-card { padding: clamp(20px, 5vw, 32px); }
+.card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--color-divider); }
+.side-badge { flex: 0 0 auto; padding: 7px 12px; border-radius: 999px; background: var(--color-positive-bg); color: var(--color-link); font-size: .75rem; font-weight: 700; letter-spacing: .06em; }
+.side-badge.sell-badge { background: var(--color-surface-2); color: var(--color-warning-text); }
+.order-details { margin: 8px 0 0; }
+.order-details div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--color-divider); font-size: .88rem; }
+.order-details dt { color: var(--color-muted); }
+.order-details dd { margin: 0; color: var(--color-text); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.status-value { color: var(--color-positive) !important; }
+.action-row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.primary-button, .secondary-button { display: inline-flex; min-height: 45px; align-items: center; justify-content: center; padding: 0 18px; border-radius: 999px; font: inherit; font-size: .87rem; font-weight: 650; text-decoration: none; cursor: pointer; }
+.primary-button { border: 0; background: var(--color-brand); color: #fff; }
+.primary-button:hover { background: var(--color-brand-dark); }
+.secondary-button { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); }
+.secondary-button:hover { background: var(--color-hover); }
+.disclaimer { margin: 16px 2px 0; color: var(--color-muted); font-size: .78rem; }
+.missing-confirmation { max-width: 760px; padding: clamp(24px, 5vw, 40px); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: 0 16px 38px rgb(17 24 39 / 6%); }
+.missing-confirmation .primary-button { margin-top: 22px; }
+.site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 20px; max-width: 1280px; margin: 0 auto; padding: 18px 26px 24px; border-top: 1px solid var(--color-divider); color: var(--color-muted); font-size: .72rem; }
+@media (max-width: 640px) { .topbar-inner { flex-wrap: wrap; gap: 10px; padding: 10px 14px; } .brand-sign { flex-basis: 148px; width: 148px; height: 51px; padding-inline: 23px; border-width: 4px; } .brand-name { font-size: 1.35rem; } .brand-type { font-size: .8rem; } .primary-nav { order: 3; width: 100%; justify-content: space-between; overflow-x: auto; } .primary-nav a { padding: 7px 8px; font-size: .8rem; } .account-actions { margin-left: auto; } .account-select { display: none; } .confirmation-page { padding: 24px 0 30px; } .confirmation-card { padding: 19px 15px; } .order-details div { gap: 12px; font-size: .82rem; } .action-row { flex-direction: column-reverse; } .action-row a, .action-row button { width: 100%; } .site-footer { padding-inline: 15px; } }

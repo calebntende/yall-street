@@ -1,0 +1,66 @@
+<main class="insights-page" id="insights">
+  <section class="page-heading" aria-labelledby="insights-title">
+    <div>
+      <a class="back" routerLink="/dashboard">← Back to dashboard</a>
+      <h1 id="insights-title">Portfolio Intelligence</h1>
+      <p class="subheading">
+        @if (overview(); as o) { Last updated <time [attr.datetime]="o.computedAt">{{ o.computedAt | date: 'MMM d, y, h:mm:ss a' }}</time> } @else { Analysing your portfolio… }
+      </p>
+    </div>
+    <div class="status">
+      <span class="live" [class]="'live ' + connection().css" role="status">
+        <i aria-hidden="true"></i>{{ connection().text }}
+      </span>
+      <span class="updated" role="status" aria-live="polite">{{ justUpdated() ? '↻ Updated just now' : '' }}</span>
+    </div>
+  </section>
+
+  @if (loading()) {
+    <div class="notice" role="status">Loading portfolio insights…</div>
+  } @else if (error()) {
+    <div class="notice error-notice" role="alert"><span>{{ error() }}</span><button type="button" class="text-button" (click)="retry()">Try again</button></div>
+  } @else if (analytics(); as a) {
+    @if (a.empty) {
+      <div class="notice" role="note">Your portfolio is empty, so most metrics are unavailable. Place an order and insights will appear here.</div>
+    }
+
+    <section aria-labelledby="overview-title">
+      <h2 id="overview-title" class="section-title">Overview
+        @if (counts(); as c) { <span class="counts">{{ c.active }} active · {{ c.unread }} unread · {{ c.critical }} critical · {{ c.warning }} warning · {{ c.info }} info</span> }
+      </h2>
+      <div class="cards">
+        <app-insight-metric label="Health score" kind="score" [value]="scores()?.healthScore ?? null" [reason]="reason('healthScore')" [hint]="hints.health + ' ' + (scores()?.formula ?? '')" [factors]="scores()?.healthFactors ?? []" />
+        <app-insight-metric label="Diversification score" kind="score" [value]="scores()?.diversificationScore ?? null" [reason]="reason('diversificationScore')" [hint]="hints.diversification" [factors]="scores()?.diversificationFactors ?? []" />
+        <app-insight-metric label="Risk (rule-based)" kind="text" [text]="scores()?.riskClass ? riskLabel(scores()!.riskClass) : ''" [sub]="scores()?.riskScore != null ? 'Risk score ' + scores()!.riskScore!.toFixed(1) + ' / 100' : ''" [reason]="reason('riskClassification')" [hint]="hints.risk" [factors]="scores()?.riskFactors ?? []" />
+        <app-insight-metric label="Total value" kind="currency" [value]="a.empty ? null : a.totalValue" [sub]="'Cash ' + money(a.cash) + ' · Invested ' + money(a.investedValue)" reason="Your portfolio has no value yet." [hint]="hints.total" />
+        <app-insight-metric label="Volatility (annualised)" kind="percent" [value]="a.volatility" [reason]="reason('volatility')" [hint]="hints.volatility" />
+        <app-insight-metric label="Max drawdown" kind="percent" [value]="a.maxDrawdown" [reason]="reason('maxDrawdown')" [hint]="hints.drawdown" />
+        <app-insight-metric label="Sharpe ratio" kind="ratio" [value]="a.sharpeRatio" [reason]="reason('sharpeRatio')" [hint]="hints.sharpe" />
+        <app-insight-metric label="Portfolio return" kind="percent" [value]="a.portfolioReturn" [sub]="a.performanceBasis ?? ''" [reason]="reason('portfolioReturn')" [hint]="hints.portfolio" />
+        <app-insight-metric [label]="(a.benchmarkSymbol ?? 'Benchmark') + ' return'" kind="percent" [value]="a.benchmarkReturn" [reason]="reason('benchmarkReturn')" [hint]="hints.benchmark" />
+      </div>
+      @if (a.quality.notes.length) {
+        <details class="quality"><summary>Data quality ({{ a.quality.holdingsWithHistory }} of {{ a.quality.holdingCount }} holdings have price history; {{ a.quality.observations }} observations)</summary>
+          <ul>@for (n of a.quality.notes; track $index) { <li>{{ n }}</li> }</ul>
+        </details>
+      }
+    </section>
+
+    <section aria-labelledby="charts-title">
+      <h2 id="charts-title" class="section-title">Allocation, performance and correlation</h2>
+      <div class="charts">
+        <div class="panel"><app-sector-donut [sectors]="a.sectors" /></div>
+        <div class="panel"><app-holdings-bars [holdings]="a.holdings" /></div>
+        <div class="panel wide"><app-performance-chart [performance]="a.performance" [reason]="reason('performance') ?? reason('portfolioReturn')" /></div>
+        <div class="panel wide"><app-correlation-heatmap [data]="a.correlation" [reason]="reason('correlation')" /></div>
+      </div>
+    </section>
+  }
+
+  <app-insight-feed [items]="feed()" [loading]="feedLoading()" [error]="feedError()" [filters]="filters()"
+    (filtersChange)="setFilters($event)" (markRead)="markRead($event)" (dismiss)="dismiss($event)" (retry)="loadFeedAgain()" />
+
+  <app-neural-panel [neural]="overview()?.neural ?? null" [model]="model()" />
+
+  <app-what-if [sectors]="sectorNames()" [symbols]="symbols()" [cash]="analytics()?.cash ?? null" />
+</main>

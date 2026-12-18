@@ -1,0 +1,36 @@
+<main class="login-shell">
+  <section class="login-intro" aria-label="Y’all Street">
+    <a class="street-sign" routerLink="/dashboard" aria-label="Y’all St. home">
+      <span class="sign-name">Y’all</span>
+      <span class="sign-type">ST.</span>
+    </a>
+    <p class="eyebrow">A steadier way to invest</p>
+    <h1>Your money.<br><em>Your long view.</em></h1>
+    <p class="intro-copy">A thoughtful home for your portfolio, watchlist, and next move.</p>
+  </section>
+
+  <section class="login-card" aria-labelledby="login-title">
+    <p class="eyebrow">Welcome back</p>
+    <h2 id="login-title">Sign in to Y’all St.</h2>
+    <p class="muted">Use your account credentials to continue.</p>
+
+    <form (ngSubmit)="submit()">
+      <label for="username">Username</label>
+      <input id="username" name="username" [(ngModel)]="username" autocomplete="username" required autofocus>
+
+      <label for="password">Password</label>
+      <input id="password" name="password" [(ngModel)]="password" type="password" autocomplete="current-password" required>
+
+      <button class="sign-in" type="submit" [disabled]="loading || !username || !password">
+        {{ loading ? 'Signing in…' : 'Sign in' }} <span aria-hidden="true">→</span>
+      </button>
+      @if (error) {
+        <p class="error" role="alert">{{ error }}</p>
+      }
+    </form>
+    <p class="signup-note">New to Y’all St.? <a routerLink="/register">Create account <span aria-hidden="true">→</span></a></p>
+    <p class="demo-note">Demo accounts: <strong>alice</strong>, <strong>bob</strong>, <strong>priya</strong>, or <strong>admin</strong> · password <strong>password123</strong></p>
+  </section>
+
+  <footer class="login-footer">Investing involves risk, including loss of principal. For demonstration only.</footer>
+</main>

@@ -1,0 +1,125 @@
+
+<main class="stock-page">
+  <div class="stock-layout">
+    <div class="stock-main">
+      @if (error === 'notfound') {
+        <section class="panel notice" role="alert">
+          <h1>We couldn’t find “{{ symbol }}”</h1>
+          <p>Check the ticker symbol and try searching again.</p>
+        </section>
+      } @else if (error === 'failed') {
+        <section class="panel notice error-notice" role="alert">
+          <span>We could not load {{ symbol }}. Please try again.</span>
+          <button type="button" class="text-button" (click)="retry()">Try again</button>
+        </section>
+      } @else {
+        <section class="panel header-panel" aria-labelledby="stock-title">
+          @if (detail; as stock) {
+            <div class="identity">
+              <span class="logo" aria-hidden="true">{{ stock.symbol.charAt(0) }}</span>
+              <div>
+                <h1 id="stock-title">{{ stock.companyName }}</h1>
+                <p class="ticker-line">{{ stock.exchange ? stock.exchange + ': ' : '' }}<strong>{{ stock.symbol }}</strong></p>
+              </div>
+            </div>
+            <div class="price-row">
+              <div class="price-block">
+                <app-rolling-price class="price" appPriceFlash [priceFlashValue]="stock.price" [priceFlashReset]="priceFlashResetVersion" [value]="stock.price" [currency]="stock.currency" [resetAnimation]="priceFlashResetVersion" />
+                <span class="currency">{{ stock.currency }}</span>
+                @if (selection; as sel) {
+                  <span class="change" [class]="sel.tone">
+                    <span aria-hidden="true">{{ sel.tone === 'positive' ? '▲' : sel.tone === 'negative' ? '▼' : '–' }}</span>
+                    {{ percent(sel.percent) }}
+                    <span class="abs">{{ signedMoney(sel.change) }}</span>
+                    <span class="visually-hidden">in selected range</span>
+                  </span>
+                  <span class="selection-caption">{{ sel.label }}</span>
+                } @else {
+                <span class="change" [class]="tone">
+                  <span aria-hidden="true">{{ arrow }}</span>
+                  {{ percent(stock.changePercent) }}
+                  <span class="abs">{{ signedMoney(stock.change) }}</span>
+                  <span class="visually-hidden">{{ tone === 'positive' ? 'up' : tone === 'negative' ? 'down' : 'unchanged' }} today</span>
+                </span>
+                }
+              </div>
+              <div class="trade-buttons">
+                <button type="button" class="watchlist-star" [class.watching]="watchlistState.has(stock.symbol)"
+                  [disabled]="watchlistState.pending()" [attr.aria-label]="watchlistState.has(stock.symbol) ? 'Remove from watchlist' : 'Add to watchlist'"
+                  [title]="watchlistState.has(stock.symbol) ? 'Remove from watchlist' : 'Add to watchlist'"
+                  [attr.aria-pressed]="watchlistState.has(stock.symbol)" (click)="toggleWatchlist()">
+                  {{ watchlistState.has(stock.symbol) ? '★' : '☆' }}
+                </button>
+                @if (canTrade) {
+                  <button type="button" class="buy" (click)="openTrade('buy')">Buy</button>
+                  <button type="button" class="sell" (click)="openTrade('sell')">Sell</button>
+                }
+              </div>
+            </div>
+            <p class="status-line">
+              <span class="market-dot" [class.closed]="!stock.marketOpen" aria-hidden="true"></span>
+              {{ stock.marketOpen ? 'Market open' : 'Market closed' }}
+              <span class="sep">·</span> Last updated {{ updatedLabel }}
+              <span class="sep">·</span> {{ dataLabel }}
+            </p>
+            @if (watchlistNotice) { <p class="watchlist-notice" role="status" aria-live="polite">{{ watchlistNotice }}</p> }
+            @if (watchlistState.error()) { <p class="watchlist-error" role="alert">{{ watchlistState.error() }}</p> }
+          } @else {
+            <div class="header-skeleton" role="status" aria-label="Loading stock details">
+              <span class="skeleton s-title"></span><span class="skeleton s-sub"></span><span class="skeleton s-price"></span><span class="skeleton s-sub"></span>
+            </div>
+          }
+        </section>
+
+        <section class="panel chart-panel" aria-label="Price chart">
+          <app-stock-price-chart
+            [symbol]="symbol"
+            [points]="history"
+            [livePoint]="livePoint"
+            [range]="range"
+            [previousClose]="detail?.previousClose ?? null"
+            [sessionOpen]="detail?.sessionOpen ?? ''"
+            [sessionClose]="detail?.sessionClose ?? ''"
+            [loading]="historyLoading"
+            [error]="historyError"
+            (rangeChange)="onRangeChange($event)"
+            (selectionChange)="selection = $event" />
+        </section>
+
+        <section class="panel metrics-panel" aria-labelledby="metrics-heading">
+          <p class="eyebrow">Fundamentals</p>
+          <h2 id="metrics-heading">Key statistics</h2>
+          @if (detail) {
+            <dl class="metrics">
+              @for (metric of metrics; track metric.label) {
+                <div><dt>{{ metric.label }}</dt><dd [class.unavailable]="metric.value === 'Unavailable'">{{ metric.value }}</dd></div>
+              }
+            </dl>
+          } @else {
+            <div class="metrics">
+              @for (n of [1,2,3,4,5,6]; track n) { <div><span class="skeleton s-metric"></span></div> }
+            </div>
+          }
+        </section>
+      }
+    </div>
+
+    <aside class="stock-side" aria-label="On your horizon">
+      <app-horizon-sidebar [rows]="horizonRows" [activeSymbol]="symbol" [loading]="horizonLoading" [error]="horizonError" [watchlistPending]="watchlistState.pending()" [priceFlashReset]="priceFlashResetVersion" (removeSymbol)="removeFromWatchlist($event)" />
+    </aside>
+  </div>
+</main>
+
+@if (tradeSide && detail) {
+  <app-trade-modal
+    [side]="tradeSide"
+    [stock]="detail"
+    [marketOpen]="detail.marketOpen"
+    (executed)="onTradeExecuted()"
+    (closed)="closeTrade()" />
+}
+
+<footer class="site-footer">
+  <span>Investing involves risk, including loss of principal. Market data is for demonstration only.</span>
+  <span>© 2026 Y’all St.</span>
+</footer>

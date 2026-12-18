@@ -1,0 +1,153 @@
+@if (presentationMode === 'inline') {
+  <main class="orders-page">
+    <a class="back-link" routerLink="/dashboard">← Back to overview</a>
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">Trade · Demo market and limit orders</p>
+        <h1>Place an order</h1>
+        <p class="intro">Buy shares with available cash or sell shares already in your portfolio.</p>
+      </div>
+    </section>
+  </main>
+}
+
+<div class="order-grid" [class.modal-grid]="presentationMode === 'modal'">
+  <section class="panel ticket" [class.modal-ticket]="presentationMode === 'modal'" aria-labelledby="ticket-heading">
+    @if (presentationMode === 'inline') {
+      <div class="panel-heading">
+        <div><p class="eyebrow">Order ticket</p><h2 id="ticket-heading">{{ side === 'buy' ? 'Buy shares' : 'Sell shares' }}</h2></div>
+      </div>
+    } @else {
+      <h2 id="ticket-heading" class="visually-hidden">Order ticket</h2>
+      <div class="stock-preview" aria-live="polite">
+        <span class="stock-mark" aria-hidden="true">{{ symbol.charAt(0) || '•' }}</span>
+        <span><strong>{{ symbol }}</strong><small>{{ stock ? money(stock.price) : 'Loading price…' }}</small></span>
+      </div>
+    }
+
+    <div class="side-tabs" role="group" aria-label="Order side">
+      <button type="button" [class.active]="side === 'buy'" [attr.aria-pressed]="side === 'buy'" (click)="setSide('buy')">Buy</button>
+      <button type="button" [class.active]="side === 'sell'" [class.sell-active]="side === 'sell'" [attr.aria-pressed]="side === 'sell'" (click)="setSide('sell')">Sell</button>
+    </div>
+
+    <div class="type-cards" role="radiogroup" aria-label="Order type" (keydown)="onTypeKey($event)">
+      <button type="button" role="radio" class="type-card" data-order-type="MARKET" [class.selected]="orderType === 'MARKET'"
+        [attr.aria-checked]="orderType === 'MARKET'" [attr.tabindex]="orderType === 'MARKET' ? 0 : -1" (click)="setOrderType('MARKET')">
+        <span class="type-text"><strong>Market</strong><small>Execute at the best available market price.</small></span>
+        <span class="type-check" aria-hidden="true">✓</span>
+      </button>
+      <button type="button" role="radio" class="type-card" data-order-type="LIMIT" [class.selected]="orderType === 'LIMIT'"
+        [attr.aria-checked]="orderType === 'LIMIT'" [attr.tabindex]="orderType === 'LIMIT' ? 0 : -1" (click)="setOrderType('LIMIT')">
+        <span class="type-text"><strong>Limit</strong><small>Execute at your specified price or better.</small></span>
+        <span class="type-check" aria-hidden="true">✓</span>
+      </button>
+    </div>
+
+    <form (submit)="$event.preventDefault(); reviewOrder()">
+      @if (stockSelectionEditable) {
+        <label for="symbol">Stock symbol</label>
+        <input id="symbol" name="symbol" type="text" autocomplete="off" placeholder="e.g. AAPL"
+          [value]="symbol" (input)="onSymbolInput($event)" (keydown.enter)="loadChart($event)" maxlength="10"
+          list="order-stock-symbols" pattern="[A-Za-z][A-Za-z0-9.\-]{0,9}" required>
+        <datalist id="order-stock-symbols">
+          @for (company of companySuggestions; track company.symbol) {
+            <option [value]="company.symbol" [label]="company.name"></option>
+          }
+        </datalist>
+        <p class="field-hint">Enter a tracked ticker or choose a company suggestion.</p>
+      }
+
+      <div class="limit-reveal" [class.open]="orderType === 'LIMIT'" [attr.aria-hidden]="orderType !== 'LIMIT'">
+        <div class="limit-inner">
+          <label for="limit-price">Limit price per share</label>
+          <input id="limit-price" name="limitPrice" type="number" min="0.0001" step="0.0001" inputmode="decimal"
+            [tabindex]="orderType === 'LIMIT' ? 0 : -1" [required]="orderType === 'LIMIT'"
+            [value]="limitPriceInput" (input)="onLimitPriceInput($event)" placeholder="e.g. 150.00"
+            [attr.aria-invalid]="orderType === 'LIMIT' && !!limitPriceInput.trim() && !!limitPriceError" aria-describedby="limit-hint">
+          <p id="limit-hint" class="field-hint" [class.error-hint]="!!limitPriceError && !!limitPriceInput.trim()">
+            {{ limitPriceInput.trim() && limitPriceError ? limitPriceError : (side === 'buy' ? 'Buy orders execute at this price or lower.' : 'Sell orders execute at this price or higher.') }}
+            Execution is not guaranteed.
+          </p>
+        </div>
+      </div>
+
+      <label for="quantity">Quantity (shares)</label>
+      <div class="quantity-control">
+        <button type="button" aria-label="Decrease quantity" [disabled]="!canDecreaseQuantity" (click)="adjustQuantity(-1)">−</button>
+        <input id="quantity" name="quantity" type="text" inputmode="numeric" pattern="[0-9]*[1-9][0-9]*" required
+          [value]="quantityInput" (input)="onQuantityInput($event)" [attr.aria-invalid]="!!validationMessage"
+          aria-describedby="quantity-error">
+        <button type="button" aria-label="Increase quantity" [disabled]="!canIncreaseQuantity" (click)="adjustQuantity(1)">+</button>
+      </div>
+      <p id="quantity-error" class="field-hint validation-hint" [class.error-hint]="!!validationMessage" role="status" aria-live="polite">
+        {{ validationMessage }}
+      </p>
+
+      <div class="capacity-grid" aria-label="Trading capacity">
+        <section class="capacity-card buy-capacity" [class.selected-buy]="side === 'buy'">
+          <div class="capacity-title"><span aria-hidden="true">↗</span><span>You can buy up to</span></div>
+          <strong class="capacity-quantity">{{ maxBuyQuantity ?? '—' }} <small>shares</small></strong>
+          <p>{{ stock ? money(stock.cashBalance) : 'Buying power unavailable' }} buying power</p>
+          <button type="button" [disabled]="maxBuyQuantity === null || maxBuyQuantity < 1" (click)="setMaximum('buy')">Max</button>
+        </section>
+        <section class="capacity-card sell-capacity" [class.selected-sell]="side === 'sell'">
+          <div class="capacity-title"><span aria-hidden="true">▤</span><span>You can sell up to</span></div>
+          <strong class="capacity-quantity">{{ maxSellQuantity ?? '—' }} <small>shares</small></strong>
+          <p>From your current position</p>
+          <button type="button" [disabled]="maxSellQuantity === null || maxSellQuantity < 1" (click)="setMaximum('sell')">Max</button>
+        </section>
+      </div>
+
+      <dl class="transaction-summary">
+        @if (stock) { <div><dt>{{ orderType === 'LIMIT' ? 'Latest market price' : 'Market price' }}</dt><dd>{{ money(stock.price) }}</dd></div> }
+        @if (orderType === 'LIMIT' && orderPrice !== null) { <div><dt>Limit price</dt><dd>{{ money(orderPrice) }}</dd></div> }
+        <div class="summary-total"><dt>Estimated {{ side === 'buy' ? 'cost' : 'proceeds' }}{{ orderType === 'LIMIT' ? ' at limit' : '' }}</dt><dd>{{ estimatedTotal === null ? '—' : money(estimatedTotal) }}</dd></div>
+        @if (stock && estimatedTotal !== null) {
+          @if (side === 'buy') {
+            <div><dt>Buying power after order</dt><dd>{{ money(stock.cashBalance - estimatedTotal) }}</dd></div>
+          } @else {
+            <div><dt>Shares remaining</dt><dd>{{ sharesRemaining }}</dd></div>
+          }
+        }
+      </dl>
+      <p class="field-hint order-note">{{ orderType === 'LIMIT' ? 'Limit orders may stay pending until the price is reached.' : 'The final execution price may differ from the displayed quote.' }}</p>
+      <button class="primary-button submit-button" [class.sell-button]="side === 'sell'" type="submit"
+        [disabled]="loadingQuote || orderInvalid">
+        {{ loadingQuote ? 'Checking quote…' : 'Review ' + side + ' order' }}
+      </button>
+    </form>
+
+    @if (message) {
+      <div class="feedback" [class.error-feedback]="error" [class.success-feedback]="!error" role="status" aria-live="polite">
+        <strong>{{ message }}</strong>
+      </div>
+    }
+    @if (presentationMode === 'modal') {
+      <button class="cancel-button" type="button" (click)="cancelled.emit()">Cancel</button>
+    }
+  </section>
+
+  @if (presentationMode === 'inline') {
+    <aside class="context-column" aria-label="Selected stock and trading capacity">
+      <app-ticker-chart-panel [symbol]="chartSymbol"
+        (detailChange)="stockDetailChanged($event)" />
+      @if (stock; as selectedStock) {
+        <section class="panel position-summary" aria-label="Current stock position">
+          <p class="eyebrow">Current position</p>
+          <h2>{{ selectedStock.companyName }}</h2>
+          <p class="position-symbol">{{ selectedStock.symbol }}</p>
+          <dl>
+            <div><dt>Shares owned</dt><dd>{{ selectedStock.sharesOwned }}</dd></div>
+            <div><dt>Available buying power</dt><dd>{{ money(selectedStock.cashBalance) }}</dd></div>
+            <div><dt>Maximum buy</dt><dd>{{ maxBuyQuantity ?? '—' }} shares</dd></div>
+            <div><dt>Maximum sell</dt><dd>{{ maxSellQuantity ?? '—' }} shares</dd></div>
+          </dl>
+        </section>
+      }
+    </aside>
+  }
+</div>
+
+@if (presentationMode === 'inline') {
+  <footer class="site-footer"><span>Investing involves risk, including loss of principal. Demo orders only.</span><span>© 2026 Y’all St.</span></footer>
+}

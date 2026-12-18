@@ -1,0 +1,1535 @@
+# API contract (OpenAPI): the list of endpoints. Controllers implement it; the client calls it.
+# Security: register, login and hello are public. Everything else needs the JWT returned by login,
+# sent as the header  Authorization: Bearer <token>  (see "bearerAuth" at the bottom).
+# Add new endpoints under "paths" and new shapes under "components/schemas".
+openapi: 3.0.3
+info:
+  title: Stock Trading API
+  version: 0.3.0
+servers:
+  - url: http://localhost:8083
+security:
+  - bearerAuth: []
+paths:
+  /yall/users/register:
+    post:
+      summary: Register a new user (public)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Invalid input (e.g. password shorter than 8 characters)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Username or email already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/users/login:
+    post:
+      summary: Sign in with username and password; returns a JWT (public)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Credentials accepted; returns a JWT and the user's public profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid username or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/users/logout:
+    post:
+      summary: Sign out and revoke the bearer token used for this request
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Signed out
+        "401":
+          description: Missing, invalid, expired or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/version:
+    get:
+      summary: Get the authenticated backend release metadata
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Release metadata; contains no secrets or infrastructure configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sha, releaseId, deployedAt]
+                properties:
+                  sha:
+                    type: string
+                    description: Full Git commit SHA of the backend release
+                  releaseId:
+                    type: string
+                    description: Shared release identifier (the full Git commit SHA)
+                  deployedAt:
+                    type: string
+                    description: UTC release deployment timestamp; empty for local builds
+        "401":
+          description: Missing, invalid, expired or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/users/me:
+    get:
+      summary: Get the signed-in user's own details
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Signed-in user's profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Missing, invalid, expired or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/users/{username}:
+    get:
+      summary: Get a user by username (clients can only get themselves; employees can get anyone)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+          example: alice
+      responses:
+        "200":
+          description: User found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Missing, invalid, expired or revoked token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: A client tried to view someone else
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/home:
+    get:
+      summary: Get the authenticated user's home page data
+      operationId: getHome
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: includeChartHistory
+          description: Set false to omit chart series from the home snapshot; fetch only the selected series from /yall/home/chart-history.
+          schema: { type: boolean, default: true }
+      responses:
+        "200":
+          description: Cash balance, equity valuation, up to four positions, recent trades, watchlist, market-index placeholders, and chart history unless includeChartHistory=false
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Home"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/home/chart-history:
+    get:
+      summary: Get the account-value series for one chart range
+      operationId: getHomeChartHistory
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: range
+          schema: { type: string, enum: ["1D", "1W", "1M", "3M", "6M", YTD, "1Y", "5Y", "10Y", ALL], default: "1D" }
+      responses:
+        "200":
+          description: History points and, for the weekly range, its market-session bounds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeChartHistory"
+        "400":
+          description: Unsupported chart range
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/analytics/instrument-activity:
+    get:
+      summary: Get daily completed orders for the five most active instruments
+      description: Analyst role required. Reads the pre-aggregated reporting projection; pending, rejected, and cancelled orders are excluded.
+      operationId: getInstrumentActivity
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: days
+          description: Number of calendar days ending today in the market reporting zone.
+          schema: { type: integer, enum: [1, 7, 30, 180, 365, 1825], default: 30 }
+      responses:
+        "200":
+          description: Daily execution counts grouped by instrument
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstrumentActivity"
+        "400":
+          description: Unsupported date range
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Analyst role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/analytics/instrument-ranking:
+    get:
+      summary: Rank every instrument by completed orders and compare with the previous period
+      description: Analyst role required. Reads the pre-aggregated reporting projection; pending, rejected, and cancelled orders are excluded.
+      operationId: getInstrumentRanking
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: days
+          description: Number of calendar days ending today in the market reporting zone.
+          schema: { type: integer, enum: [1, 7, 30, 180, 365, 1825], default: 30 }
+      responses:
+        "200":
+          description: All instruments with orders in the interval, ranked by count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstrumentRanking"
+        "400":
+          description: Unsupported date range
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Analyst role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/analytics/instrument-classes:
+    get:
+      summary: Rank asset classes by completed orders
+      description: Analyst role required. Reads the pre-aggregated reporting projection; classes come from the instrument asset type.
+      operationId: getInstrumentClasses
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: days
+          description: Number of calendar days ending today in the market reporting zone.
+          schema: { type: integer, enum: [1, 7, 30, 180, 365, 1825], default: 30 }
+      responses:
+        "200":
+          description: Asset classes with orders in the interval, ranked by count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstrumentClassRanking"
+        "400":
+          description: Unsupported date range
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Analyst role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/analytics/client-segments:
+    get:
+      summary: Aggregate client segments and activity
+      description: Analyst role required. Aggregates only; individual clients are never returned. Covers every user with an account.
+      operationId: getClientSegments
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: days
+          description: Number of calendar days ending today in the market reporting zone.
+          schema: { type: integer, enum: [1, 7, 30, 180, 365, 1825], default: 30 }
+      responses:
+        "200":
+          description: Account-size, engagement and trading-activity segments plus a daily trend
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientSegments"
+        "400":
+          description: Unsupported date range
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Analyst role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/portfolio:
+    get:
+      summary: Get the authenticated user's portfolio
+      operationId: getPortfolio
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Portfolio positions belonging to the current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Portfolio"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/stocks:
+    get:
+      summary: List the companies the system tracks (used for search and names)
+      operationId: listCompanies
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Tracked companies ordered by symbol
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CompanySummary"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/stocks/{symbol}:
+    get:
+      summary: Get quote, key statistics and the caller's trading limits for one stock
+      description: >
+        previousClose is the quote's session_open_price. Fundamentals (marketCap, peRatio, volume,
+        dividendYield, quarterlyDividend) are null until a market-data provider supplies them.
+        open, dayHigh, dayLow, week52High and week52Low are derived from the chart history.
+      operationId: getStock
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          description: Ticker symbol, case-insensitive (1-10 characters; letters, "." or "-").
+          schema: { type: string, example: NVDA }
+      responses:
+        "200":
+          description: Stock details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockDetail"
+        "400":
+          description: Invalid ticker symbol (code INVALID_SYMBOL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: No quote for the symbol (code SYMBOL_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/stocks/{symbol}/history:
+    get:
+      summary: Get chart history for one stock
+      description: >
+        Points are oldest first and always end at the current quote. History is simulated
+        (dataSource SIMULATED) until a market-data provider supplies real data (dataSource PROVIDER).
+        1D covers the latest trading session; other ranges are downsampled to at most 600 points.
+      operationId: getStockHistory
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: symbol
+          in: path
+          required: true
+          schema: { type: string, example: NVDA }
+        - name: range
+          in: query
+          schema: { type: string, enum: ["1D", "1W", "1M", "3M", "6M", "1Y", "5Y", "10Y", ALL], default: "1D" }
+      responses:
+        "200":
+          description: Price history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockHistory"
+        "400":
+          description: Invalid symbol (INVALID_SYMBOL) or range (INVALID_RANGE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: No quote for the symbol (code SYMBOL_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/hello/{username}:
+    get:
+      summary: Greet a user (quick health check, public)
+      security: []
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+          example: alice
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Hello, alice!
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/orders/buy:
+    post:
+      summary: Place or schedule a market or limit buy order
+      description: Requires a valid JWT. Market orders execute at the latest quote while open; limit buys execute at or below limitPrice. Untriggered or closed-market orders remain pending and recheck funds at execution.
+      operationId: placeBuyOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderRequest"
+      responses:
+        "201":
+          description: Buy order executed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "202":
+          description: Order accepted as pending because the market is closed or its limit price has not been reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400":
+          description: Invalid order details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: User or stock symbol not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Insufficient funds; the rejected order is recorded and its orderId is returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/orders/sell:
+    post:
+      summary: Place or schedule a market or limit sell order
+      description: Requires a valid JWT. Market orders execute at the latest quote while open; limit sells execute at or above limitPrice. Untriggered or closed-market orders remain pending and recheck available shares at execution.
+      operationId: placeSellOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderRequest"
+      responses:
+        "201":
+          description: Sell order executed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "202":
+          description: Order accepted as pending because the market is closed or its limit price has not been reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResponse"
+        "400":
+          description: Invalid order details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: User or stock symbol not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Insufficient shares; the rejected order is recorded and its orderId is returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/orders:
+    get:
+      summary: Get the authenticated user's order history
+      description: Returns up to 100 newest pending, executed, and rejected orders. Rejected orders include a stable rejection code and reason.
+      operationId: getOrderHistory
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Order records, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderHistoryEntry"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/orders/history:
+    get:
+      summary: Get the authenticated user's filtered, paginated order history
+      description: Orders are scoped to the authenticated user's current brokerage account. This application currently supports one account per user.
+      operationId: getPagedOrderHistory
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+        - name: status
+          in: query
+          description: Filter by persisted order status.
+          schema: { type: string, enum: [ALL, PENDING, EXECUTED, REJECTED], default: ALL }
+        - name: startDate
+          in: query
+          schema: { type: string, format: date }
+        - name: endDate
+          in: query
+          description: Inclusive end date.
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Matching order records, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderHistoryPage"
+        "400":
+          description: Invalid page, status, or date range
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/orders/{orderId}/note:
+    patch:
+      summary: Create or update a private note on the authenticated user's order
+      operationId: updateOrderNote
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [notes]
+              properties:
+                notes: { type: string, maxLength: 4000 }
+      responses:
+        "200":
+          description: Updated order record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderHistoryEntry"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Order not found for the authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/alerts:
+    get:
+      summary: List the user's price alerts (newest first, up to 100)
+      description: Available only when the server runs with app.kafka.enabled=true, because alerts are evaluated from the prices.ticks topic.
+      operationId: listPriceAlerts
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Price alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PriceAlert"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      summary: Create a price alert
+      description: Fires once when the price reaches the target, then pushes a message to /user/queue/alerts. A target the market has already reached is rejected. At most 20 alerts can be active per user.
+      operationId: createPriceAlert
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [symbol, direction, targetPrice]
+              properties:
+                symbol: { type: string, example: AAPL }
+                direction: { type: string, enum: [ABOVE, BELOW] }
+                targetPrice: { type: number, minimum: 0.0001, example: 250.00 }
+      responses:
+        "201":
+          description: Alert created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceAlert"
+        "400":
+          description: Invalid alert, or the target price has already been reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: No quote for that symbol
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Too many active alerts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/notifications:
+    get:
+      summary: Get the authenticated user's paginated trade notification history
+      operationId: listTradeNotifications
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Newest notifications, unread count, and Kafka real-time availability
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPage"
+        "400":
+          description: Invalid page or page size
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Login required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/notifications/{id}/read:
+    put:
+      summary: Mark one owned notification as read
+      operationId: markTradeNotificationRead
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204":
+          description: Notification marked read
+        "404":
+          description: Notification does not exist or is not owned by the signed-in user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /yall/notifications/read-all:
+    put:
+      summary: Mark all of the authenticated user's notifications as read
+      operationId: markAllTradeNotificationsRead
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: throughId
+          required: false
+          description: Only notifications with an id up to this value are marked read, so newer arrivals stay unread.
+          schema: { type: integer, format: int64 }
+      responses:
+        "204":
+          description: All owned notifications marked read
+  /yall/alerts/{id}:
+    delete:
+      summary: Cancel an active price alert
+      operationId: cancelPriceAlert
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204":
+          description: Alert cancelled
+        "404":
+          description: No active alert with that id for this user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: false
+      description: 1-64 letters, digits, hyphens or underscores. Repeating a request with the same key returns the stored outcome (header Idempotent-Replayed - true) without trading again; reusing it for a different order returns 409. Rejected orders do not keep the key, so they can be retried.
+      schema: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
+  schemas:
+    NotificationPage:
+      type: object
+      required: [notifications, unreadCount, hasMore, realTimeEnabled]
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/TradeNotification"
+        unreadCount: { type: integer, minimum: 0 }
+        hasMore: { type: boolean }
+        realTimeEnabled: { type: boolean, description: True when app.kafka.enabled is true }
+    TradeNotification:
+      type: object
+      required: [id, eventId, tradeId, orderId, title, message, symbol, transactionType, quantity, executionPrice, totalValue, currency, occurredAt]
+      properties:
+        id: { type: integer, format: int64 }
+        eventId: { type: string, format: uuid }
+        tradeId: { type: integer, format: int64 }
+        orderId: { type: integer, format: int64 }
+        title: { type: string }
+        message: { type: string }
+        symbol: { type: string }
+        companyName: { type: string, nullable: true }
+        transactionType: { type: string, enum: [BUY, SELL] }
+        quantity: { type: number }
+        executionPrice: { type: number }
+        totalValue: { type: number }
+        currency: { type: string }
+        occurredAt: { type: string, format: date-time }
+        readAt: { type: string, format: date-time, nullable: true }
+    PriceAlert:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        symbol: { type: string }
+        direction: { type: string, enum: [ABOVE, BELOW] }
+        targetPrice: { type: number }
+        status: { type: string, enum: [ACTIVE, TRIGGERED, CANCELLED] }
+        createdAt: { type: string, format: date-time }
+        triggeredAt: { type: string, format: date-time, nullable: true }
+        triggeredPrice: { type: number, nullable: true }
+    AuthResponse:
+      type: object
+      properties:
+        token: { type: string, description: "JWT - send as 'Authorization: Bearer <token>'" }
+        expiresAt: { type: string, description: 'When the token stops working, "dd MMM yyyy HH:mm"', example: "09 Nov 2026 23:37" }
+        user:
+          $ref: "#/components/schemas/User"
+    RegisterRequest:
+      type: object
+      required: [username, email, password, dateOfBirth]
+      properties:
+        username: { type: string, minLength: 3, maxLength: 50, example: carol }
+        email: { type: string, format: email, example: carol@example.com }
+        password: { type: string, minLength: 8, maxLength: 72, example: password123 }
+        dateOfBirth:
+          type: string
+          pattern: '^\d{2}/\d{2}/\d{4}$'
+          description: "MM/DD/YYYY; used only to enforce the minimum age of 18 and never persisted."
+          example: "05/12/1990"
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          example: alice
+        password:
+          type: string
+          format: password
+    Home:
+      type: object
+      properties:
+        accountName:
+          type: string
+          example: alice
+        cashBalance:
+          type: number
+          format: double
+          description: Available account cash, excluding equities.
+          example: 6500.00
+        equityValue:
+          type: number
+          nullable: true
+          description: Market value of all held equities, excluding cash. Null if any held symbol has no current quote.
+          example: 3952.50
+        currentTotalAccountValue:
+          type: number
+          nullable: true
+          description: Cash balance plus equity market value. Null if the equity valuation is incomplete.
+          example: 10452.50
+        inceptionValue:
+          type: number
+          description: Total account value when the account was created; used to determine lifetime performance direction.
+          example: 100000.00
+        valuationComplete:
+          type: boolean
+          description: False if a quote is missing for one or more positions.
+          example: true
+        currentPositions:
+          type: array
+          maxItems: 4
+          description: Up to four positions for the homepage display; equityValue includes every position.
+          items:
+            $ref: "#/components/schemas/CurrentPosition"
+        positionsTruncated:
+          type: boolean
+          description: True when the account holds more positions than the four returned for the homepage.
+        marketOpen:
+          type: boolean
+          description: Server-side US regular-session status; simulated quotes update every second while true.
+          example: false
+        accountValueHistory:
+          type: array
+          description: Up to 90 chronological account-value snapshots for the graph.
+          items:
+            $ref: "#/components/schemas/AccountValuePoint"
+        recentTrades:
+          type: array
+          description: Up to ten most recent executed BUY or SELL trades.
+          items:
+            $ref: "#/components/schemas/RecentTrade"
+        marketCarousel:
+          type: array
+          description: Nasdaq, Dow Jones Industrial Average, and S&P 500; values remain null until a market-data provider is connected.
+          items:
+            $ref: "#/components/schemas/MarketIndex"
+        watchlist:
+          type: array
+          description: The signed-in user's selected symbols with current stored quote fields; price fields are null when no quote is available.
+          items:
+            $ref: "#/components/schemas/WatchlistStock"
+        todoMenu:
+          type: array
+          description: Empty until home-page menu items are defined.
+          items:
+            $ref: "#/components/schemas/HomeMenuItem"
+        intradayAccountValueHistory:
+          type: array
+          description: Chronological account-value snapshots for the current trading day.
+          items:
+            $ref: "#/components/schemas/AccountValuePoint"
+        weeklyAccountValueHistory:
+          type: array
+          description: Account-value snapshots for the last five trading sessions at 30-minute resolution (closing snapshot for sessions without intraday data).
+          items:
+            $ref: "#/components/schemas/AccountValuePoint"
+        weeklySessions:
+          type: array
+          description: Open/close times of the five trading sessions covered by weeklyAccountValueHistory, oldest first.
+          items:
+            type: object
+            properties:
+              open:
+                type: string
+                format: date-time
+              close:
+                type: string
+                format: date-time
+        marketSessionOpen:
+          type: string
+          description: ISO-8601 local time when the current US market session opens.
+          example: "09:30"
+        marketSessionClose:
+          type: string
+          description: ISO-8601 local time when the current US market session closes, including early closes.
+          example: "16:00"
+        previousCloseAccountValue:
+          type: number
+          format: double
+          nullable: true
+          description: Account value at the previous market close; null when a holding lacks a previous-close quote.
+        marketSessionTradingDay:
+          type: boolean
+          description: Whether the current date is a US market trading day.
+        marketSessionEarlyClose:
+          type: boolean
+          description: Whether the current market session closes early.
+        marketDataAsOf:
+          type: string
+          format: date-time
+          nullable: true
+          description: Latest quote timestamp used to calculate the account view.
+    HomeChartHistory:
+      type: object
+      properties:
+        range:
+          type: string
+          enum: ["1D", "1W", "1M", "3M", "6M", YTD, "1Y", "5Y", "10Y", ALL]
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountValuePoint"
+        sessions:
+          type: array
+          description: Open/close times for the sessions in the weekly series; empty for other ranges.
+          items:
+            type: object
+            properties:
+              open: { type: string, format: date-time }
+              close: { type: string, format: date-time }
+    InstrumentActivity:
+      type: object
+      required: [from, toExclusive, series]
+      properties:
+        from: { type: string, format: date }
+        toExclusive: { type: string, format: date, description: "Exclusive end date of the reporting interval." }
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/InstrumentActivitySeries"
+    InstrumentActivitySeries:
+      type: object
+      required: [symbol, totalExecutions, points]
+      properties:
+        symbol: { type: string, example: AAPL }
+        totalExecutions: { type: integer, format: int64, description: "Completed orders in the selected interval." }
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/InstrumentActivityPoint"
+    InstrumentActivityPoint:
+      type: object
+      required: [date, executionCount]
+      properties:
+        date: { type: string, format: date }
+        executionCount: { type: integer, format: int64, minimum: 1 }
+    InstrumentRanking:
+      type: object
+      required: [from, toExclusive, previousFrom, totalExecutions, instruments]
+      properties:
+        from: { type: string, format: date }
+        toExclusive: { type: string, format: date, description: "Exclusive end date of the reporting interval." }
+        previousFrom: { type: string, format: date, description: "Start of the equally long period immediately before `from`, used for comparison." }
+        totalExecutions: { type: integer, format: int64, description: "Completed orders across all instruments." }
+        instruments:
+          type: array
+          items:
+            $ref: "#/components/schemas/RankedInstrument"
+    RankedInstrument:
+      type: object
+      required: [rank, symbol, executionCount, buyCount, sellCount, sharePercent, previousExecutionCount]
+      properties:
+        rank: { type: integer, minimum: 1 }
+        symbol: { type: string, example: AAPL }
+        executionCount: { type: integer, format: int64 }
+        buyCount: { type: integer, format: int64, description: "Completed buy orders in the interval." }
+        sellCount: { type: integer, format: int64, description: "Completed sell orders in the interval." }
+        sharePercent: { type: number, format: double, description: "Share of all completed orders in the interval." }
+        previousExecutionCount: { type: integer, format: int64, description: "Completed orders in the previous period." }
+        previousRank: { type: integer, nullable: true, description: "Rank in the previous period; null when it had no orders." }
+    RankedClass:
+      type: object
+      required: [rank, assetClass, executionCount, buyCount, sellCount, sharePercent, instrumentCount, topSymbol, previousExecutionCount]
+      properties:
+        rank: { type: integer, minimum: 1 }
+        assetClass: { type: string, example: Equity, description: "Normalised asset type; Unclassified when missing." }
+        executionCount: { type: integer, format: int64 }
+        buyCount: { type: integer, format: int64 }
+        sellCount: { type: integer, format: int64 }
+        sharePercent: { type: number, format: double }
+        instrumentCount: { type: integer, description: "Instruments in the class with orders in the interval." }
+        topSymbol: { type: string, example: AAPL }
+        previousExecutionCount: { type: integer, format: int64 }
+    InstrumentClassRanking:
+      type: object
+      required: [from, toExclusive, previousFrom, totalExecutions, classes]
+      properties:
+        from: { type: string, format: date }
+        toExclusive: { type: string, format: date }
+        previousFrom: { type: string, format: date }
+        totalExecutions: { type: integer, format: int64 }
+        classes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RankedClass"
+    ClientSegment:
+      type: object
+      required: [label, count, sharePercent]
+      properties:
+        label: { type: string, example: "3–9 orders" }
+        count: { type: integer, format: int64 }
+        sharePercent: { type: number, format: double }
+    ClientSegments:
+      type: object
+      required: [from, toExclusive, totalAccounts, activeTraders, totalOrders, averageOrdersPerTrader, accountSize, engagement, tradingActivity, daily]
+      properties:
+        from: { type: string, format: date }
+        toExclusive: { type: string, format: date }
+        totalAccounts: { type: integer, format: int64 }
+        activeTraders: { type: integer, format: int64, description: "Accounts with at least one completed order in the interval." }
+        totalOrders: { type: integer, format: int64 }
+        averageOrdersPerTrader: { type: number, format: double }
+        accountSize:
+          type: object
+          required: [proposedBands, bands, unavailable]
+          properties:
+            proposedBands: { type: boolean, description: "True while thresholds await business approval." }
+            bands:
+              type: array
+              items:
+                $ref: "#/components/schemas/ClientSegment"
+            unavailable: { type: integer, format: int64, description: "Accounts with no value snapshot; not counted in bands." }
+        engagement:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClientSegment"
+        tradingActivity:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClientSegment"
+        daily:
+          type: array
+          items:
+            type: object
+            required: [date, orders, activeTraders]
+            properties:
+              date: { type: string, format: date }
+              orders: { type: integer, format: int64 }
+              activeTraders: { type: integer, format: int64 }
+    MarketIndex:
+      type: object
+      properties:
+        code:
+          type: string
+          example: NASDAQ
+        name:
+          type: string
+          example: Nasdaq Composite
+        value:
+          type: number
+          nullable: true
+        change:
+          type: number
+          nullable: true
+        status:
+          type: string
+          example: TODO
+    WatchlistStock:
+      type: object
+      properties:
+        symbol:
+          type: string
+          example: AAPL
+        currentPrice:
+          type: number
+          nullable: true
+        dailyChangePercent:
+          type: number
+          nullable: true
+        status:
+          type: string
+          example: TODO
+        priceAsOf:
+          type: string
+          format: date-time
+          nullable: true
+    CurrentPosition:
+      type: object
+      properties:
+        symbol: { type: string, example: AAPL }
+        quantity: { type: number, example: 10 }
+        averagePrice: { type: number, example: 150.00 }
+        currentPrice: { type: number, nullable: true, example: 185.25 }
+        marketValue: { type: number, nullable: true, description: "quantity × currentPrice", example: 1852.50 }
+        dailyChangePercent: { type: number, nullable: true, example: 1.25 }
+        priceAsOf: { type: string, format: date-time, nullable: true }
+    AccountValuePoint:
+      type: object
+      properties:
+        recordedAt: { type: string, format: date-time }
+        cashBalance: { type: number, example: 6500.00 }
+        equityValue: { type: number, example: 3500.00 }
+        totalAccountValue: { type: number, example: 10000.00 }
+    RecentTrade:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        side: { type: string, enum: [BUY, SELL] }
+        symbol: { type: string, example: AAPL }
+        quantity: { type: number, example: 10 }
+        unitPrice: { type: number, example: 150.00 }
+        totalValue: { type: number, example: 1500.00 }
+        executedAt: { type: string, format: date-time }
+    HomeMenuItem:
+      type: object
+      properties:
+        label:
+          type: string
+        route:
+          type: string
+    Portfolio:
+      type: object
+      properties:
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Position"
+    Position:
+      type: object
+      properties:
+        symbol:
+          type: string
+          example: AAPL
+        quantity:
+          type: number
+          example: 10
+        averagePrice:
+          type: number
+          example: 150.00
+    Hello:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Hello, alice!
+    User:
+      type: object
+      properties:
+        id: { type: integer, format: int64, example: 1 }
+        username: { type: string, example: alice }
+        email: { type: string, example: alice@example.com }
+        role: { type: string, enum: [CLIENT, TRADING_OPS, ANALYST], example: CLIENT }
+        lastLoginAt:
+          type: string
+          nullable: true
+          description: Formatted as dd MMM yyyy HH:mm by the current server response.
+          example: "10 Nov 2026 14:30"
+    OrderRequest:
+      type: object
+      description: Request body shared by buy and sell orders. Omit orderType for a market order; limit orders require a positive limitPrice with at most four decimal places. The authenticated JWT determines the account.
+      required:
+        - symbol
+        - quantity
+      properties:
+        symbol:
+          type: string
+          description: Stock ticker symbol
+          example: AAPL
+        quantity:
+          type: integer
+          minimum: 1
+          example: 10
+        orderType:
+          type: string
+          enum: [MARKET, LIMIT]
+          default: MARKET
+        limitPrice:
+          type: number
+          format: double
+          minimum: 0.0001
+          maximum: 999999999999999.9999
+          nullable: true
+          description: Required for LIMIT orders; omit it or send null for MARKET orders.
+          example: 185.25
+    OrderResponse:
+      type: object
+      description: Order details; a closed-market or untriggered limit order is returned as PENDING until it executes, is rejected, or is cancelled.
+      required:
+        - orderId
+        - side
+        - status
+        - symbol
+        - quantity
+        - submittedAt
+        - orderType
+      properties:
+        orderId:
+          type: string
+          description: Identifier of the persisted order-history record.
+          example: ord-12345
+        side:
+          type: string
+          enum:
+            - BUY
+            - SELL
+          example: BUY
+        status:
+          type: string
+          enum: [EXECUTED, PENDING]
+          example: PENDING
+        symbol:
+          type: string
+          example: AAPL
+        quantity:
+          type: integer
+          example: 10
+        orderType:
+          type: string
+          enum: [MARKET, LIMIT]
+        limitPrice:
+          type: number
+          format: double
+          nullable: true
+          example: 185.25
+        unitPrice:
+          type: number
+          format: double
+          nullable: true
+          description: Execution price per share.
+          example: 185.25
+        totalAmount:
+          type: number
+          format: double
+          nullable: true
+          description: Total trade value (quantity multiplied by unit price).
+          example: 1852.5
+        executedAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-11-09T14:30:00Z"
+        submittedAt:
+          type: string
+          format: date-time
+        message:
+          type: string
+          nullable: true
+    ApiError:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Stable machine-readable error code.
+          enum:
+            - AUTHENTICATION_REQUIRED
+            - BAD_CREDENTIALS
+            - EMAIL_TAKEN
+            - FORBIDDEN
+            - INVALID_DATE_RANGE
+            - INVALID_PAGINATION
+            - INVALID_REQUEST
+            - INVALID_ORDER
+            - INVALID_STATUS
+            - USER_NOT_FOUND
+            - USERNAME_TAKEN
+            - ACCOUNT_NOT_FOUND
+            - SYMBOL_NOT_FOUND
+            - INVALID_SYMBOL
+            - INVALID_RANGE
+            - INSUFFICIENT_FUNDS
+            - INSUFFICIENT_SHARES
+            - ORDER_NOT_FOUND
+            - SERVICE_UNAVAILABLE
+            - VALIDATION_ERROR
+            - INTERNAL_ERROR
+          example: INSUFFICIENT_FUNDS
+        message:
+          type: string
+          description: Human-readable explanation of the error.
+          example: The account does not have enough funds to complete this order.
+        details:
+          type: string
+          nullable: true
+          description: Optional additional information about the error.
+          example: Requested trade value exceeds available cash.
+        orderId:
+          type: string
+          nullable: true
+          description: Persisted order-history record ID for a business-rule rejection.
+        status:
+          type: string
+          nullable: true
+          enum: [REJECTED]
+          description: Present when the error represents a rejected order attempt.
+    OrderHistoryEntry:
+      type: object
+      required: [orderId, side, status, symbol, quantity, submittedAt]
+      properties:
+        orderId: { type: integer, format: int64 }
+        side: { type: string, enum: [BUY, SELL] }
+        status: { type: string, enum: [PENDING, EXECUTED, REJECTED] }
+        symbol: { type: string, example: AAPL }
+        quantity: { type: number, example: 10 }
+        unitPrice: { type: number, nullable: true, example: 185.25 }
+        totalAmount: { type: number, nullable: true, example: 1852.50 }
+        submittedAt: { type: string, format: date-time }
+        executedAt: { type: string, format: date-time, nullable: true }
+        rejectionCode: { type: string, nullable: true, example: INSUFFICIENT_FUNDS }
+        rejectionReason: { type: string, nullable: true, example: The account does not have enough cash for this order. }
+        notes: { type: string, nullable: true, maxLength: 4000 }
+    OrderHistoryPage:
+      type: object
+      required: [content, page, pageSize, totalPages, totalElements]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderHistoryEntry"
+        page: { type: integer, example: 0 }
+        pageSize: { type: integer, example: 10 }
+        totalPages: { type: integer, example: 3 }
+        totalElements: { type: integer, format: int64, example: 23 }
+    CompanySummary:
+      type: object
+      required: [symbol, name]
+      properties:
+        symbol: { type: string, example: NVDA }
+        name: { type: string, example: NVIDIA Corp. }
+        exchange: { type: string, nullable: true, example: NASDAQ }
+    PricePoint:
+      type: object
+      required: [timestamp, value]
+      properties:
+        timestamp: { type: string, format: date-time, example: "2026-11-25T10:31:00-05:00" }
+        value: { type: number, example: 138.62 }
+    StockHistory:
+      type: object
+      required: [symbol, range, dataSource, points]
+      properties:
+        symbol: { type: string, example: NVDA }
+        range: { type: string, enum: ["1D", "1W", "1M", "3M", "6M", "1Y", "5Y", "10Y", ALL] }
+        dataSource: { type: string, enum: [SIMULATED, PROVIDER] }
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/PricePoint"
+    StockDetail:
+      type: object
+      required: [symbol, companyName, currency, price, previousClose, change, priceAsOf, marketOpen, dataSource, sessionOpen, sessionClose, cashBalance, sharesOwned]
+      properties:
+        symbol: { type: string, example: NVDA }
+        companyName: { type: string, description: Falls back to the symbol when the company is not in the database., example: NVIDIA Corp. }
+        exchange: { type: string, nullable: true, example: NASDAQ }
+        currency: { type: string, example: USD }
+        price: { type: number, example: 138.62 }
+        previousClose: { type: number, description: The quote's session_open_price., example: 136.0 }
+        change: { type: number, example: 2.62 }
+        changePercent: { type: number, nullable: true, example: 1.93 }
+        priceAsOf: { type: string, format: date-time }
+        marketOpen: { type: boolean }
+        dataSource: { type: string, description: Source of the current quote., example: SIMULATED }
+        open: { type: number, nullable: true }
+        dayHigh: { type: number, nullable: true }
+        dayLow: { type: number, nullable: true }
+        week52High: { type: number, nullable: true }
+        week52Low: { type: number, nullable: true }
+        marketCap: { type: number, nullable: true, description: Null until a market-data provider supplies it. }
+        peRatio: { type: number, nullable: true, description: Null until a market-data provider supplies it. }
+        volume: { type: number, nullable: true, description: Null until a market-data provider supplies it. }
+        dividendYield: { type: number, nullable: true, description: Percent. Null until a market-data provider supplies it. }
+        quarterlyDividend: { type: number, nullable: true, description: Null until a market-data provider supplies it. }
+        sessionOpen: { type: string, format: date-time }
+        sessionClose: { type: string, format: date-time }
+        cashBalance: { type: number, description: Available buying power for the caller. }
+        sharesOwned: { type: number, description: Shares of this symbol the caller holds. }

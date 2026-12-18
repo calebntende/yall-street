@@ -1,0 +1,95 @@
+flowchart LR
+  subgraph Client
+    UI[Angular app]
+  end
+
+  subgraph API["Spring Boot API (app.kafka.enabled=true)"]
+    REST["BuyController<br/>Idempotency-Key header"]
+    STOMPIN["OrderStompController<br/>clientOrderId"]
+    OS["OrderService<br/>one DB transaction:<br/>replay check, lock, fill,<br/>order_history, trade_history,<br/>outbox rows"]
+    PSCHED["OrderService scheduler<br/>pending orders, every 5 s"]
+    RELAY["OutboxRelay<br/>poll, SKIP LOCKED"]
+    TICK["SyntheticTickService<br/>every 1 s"]
+    TPROD[PriceTickProducer]
+    ALERTAPI["PriceAlertController<br/>/yall/alerts"]
+
+    subgraph Consumers
+      NC[OrderNotificationConsumer]
+      AC[AuditConsumer]
+      SC[AccountSnapshotConsumer]
+      PTC["PriceTickConsumer<br/>one group per instance"]
+      PAC[PriceAlertConsumer]
+      ANC[AlertNotificationConsumer]
+    end
+
+    PS[PriceStreamer]
+  end
+
+  subgraph PG["PostgreSQL schema leap_247"]
+    ORD[(order_history<br/>client_order_id unique)]
+    OB[(outbox_events)]
+    PE[(processed_events)]
+    AUD[(audit_log<br/>append only)]
+    SNAP[(intraday_account_value_history)]
+    ALR[(price_alerts)]
+  end
+
+  subgraph KF["Kafka (KRaft)"]
+    T1{{orders.placed}}
+    T2{{orders.filled}}
+    T3{{orders.rejected}}
+    T4{{orders.cancelled}}
+    T5{{prices.ticks}}
+    T6{{alerts.triggered}}
+    DLT{{"*.DLT dead-letter topics"}}
+  end
+
+  UI -->|REST POST /yall/orders/buy| REST
+  UI -->|STOMP /app/orders.place| STOMPIN
+  REST --> OS
+  STOMPIN --> OS
+  OS --> ORD
+  OS --> OB
+  PSCHED --> ORD
+  PSCHED --> OB
+
+  OB --> RELAY
+  RELAY -->|key = userId| T1
+  RELAY --> T2
+  RELAY --> T3
+  RELAY --> T4
+  RELAY --> T6
+
+  T1 --> NC
+  T2 --> NC
+  T3 --> NC
+  T2 --> SC
+  T1 --> AC
+  T2 --> AC
+  T3 --> AC
+  T4 --> AC
+  T6 --> AC
+  NC --> PE
+  SC --> PE
+  ANC --> PE
+  AC --> AUD
+  SC --> SNAP
+
+  NC -->|"/user/queue/orders, /user/queue/positions"| UI
+  SC -.->|"fresh chart point"| SNAP
+
+  TICK --> TPROD
+  TPROD -->|key = symbol| T5
+  T5 --> PTC
+  PTC --> PS
+  PS -->|"/topic/prices.SYMBOL"| UI
+  T5 --> PAC
+  ALERTAPI --> ALR
+  PAC --> ALR
+  PAC --> OB
+  T6 --> ANC
+  ANC -->|"/user/queue/alerts"| UI
+
+  NC -. "failure after retries" .-> DLT
+  AC -. failure .-> DLT
+  PAC -. failure .-> DLT

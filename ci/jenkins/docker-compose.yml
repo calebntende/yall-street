@@ -1,0 +1,20 @@
+# Optional, isolated Jenkins for Y'all Street. Separate from the application's docker-compose.yml.
+#   docker compose -f ci/jenkins/docker-compose.yml up -d --build
+# Initial admin password: docker compose -f ci/jenkins/docker-compose.yml exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+name: yall-jenkins
+services:
+  jenkins:
+    build: .
+    ports:
+      - "127.0.0.1:${JENKINS_PORT:-8081}:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      # SECURITY: mounting the Docker socket gives Jenkins root-equivalent control of the host.
+      # Pipeline Docker stages need it; enable it only for trusted repositories (see ci/jenkins/README.md).
+      # - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      JAVA_OPTS: -Xmx1g -Djenkins.install.runSetupWizard=true
+    mem_limit: 2g
+    restart: unless-stopped
+volumes:
+  jenkins_home:

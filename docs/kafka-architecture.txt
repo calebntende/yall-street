@@ -1,0 +1,241 @@
+KAFKA ARCHITECTURE AND CHANGES
+==============================
+
+Diagrams (Mermaid, render in VS Code or any Mermaid viewer):
+  docs/kafka-architecture.mmd     overall architecture
+  docs/kafka-order-sequence.mmd   one order, end to end
+
+Everything below is controlled by one switch:
+
+  app.kafka.enabled = false (default)   The app behaves exactly as before. In-process events, direct WebSocket
+                                        pushes, no alerts API. No broker is needed.
+  app.kafka.enabled = true              Order events flow through a transactional outbox into Kafka, and the
+                                        consumers listed below take over.
+
+Enable it with the environment variable APP_KAFKA_ENABLED=true and a broker at KAFKA_BOOTSTRAP_SERVERS
+(default localhost:9092). Start a local broker with:
+
+  docker compose --profile kafka up -d kafka
+
+
+1. WHY
+------
+Before this change:
+  - OrderService saved the trade and then pushed a WebSocket message after commit. A crash or a dropped socket
+    between the two lost the message, and nothing recorded it (a dual write).
+  - Orders that were queued while the market was closed and filled later (the 5 second scheduler) were never
+    announced to the user.
+  - Duplicate protection for STOMP orders lived in a HashMap in memory. It disappeared on restart, was not shared
+    between instances, and REST orders had no protection at all.
+  - Prices were pushed straight from the 1 second tick job, so only the instance holding the state could serve them.
+  - There was no durable record of order events and no way to replay them.
+
+Kafka is NOT used for the part that must be strongly consistent. Cash, shares and the order row are still changed
+in one database transaction under the existing row lock (OrderService.placeOrder). Moving balance updates to an
+asynchronous consumer would trade a lock that works for eventual consistency and new race conditions.
+
+
+2. WHAT CHANGED, BY PHASE
+-------------------------
+Phase 0  Durable idempotency (not Kafka, but the prerequisite)
+  - Migration V14 adds order_history.client_order_id with a unique index on (user_id, client_order_id).
+  - OrderService.placeOrder checks for an existing order with that key right after taking the account row lock, so
+    two concurrent duplicates serialize and the second one sees the first one's committed row. It returns the
+    stored outcome (OrderResult.replayed = true) and trades nothing. Reusing a key for a different side, symbol or
+    quantity returns 409.
+  - REST: optional header "Idempotency-Key" (1-64 letters, digits, - or _). A replay carries the response header
+    "Idempotent-Replayed: true". STOMP: the existing clientOrderId now uses the same mechanism.
+  - Only EXECUTED and PENDING orders keep the key. A rejected order does not, so the caller can retry it with the
+    same id (the previous STOMP behaviour).
+  - OrderStompController lost its in-memory map. It only re-sends the stored outcome when the service says the
+    request was a replay.
+
+Phase 1  Transactional outbox and relay
+  - Migration V15 creates outbox_events. OrderService writes ORDER_PLACED / ORDER_FILLED / ORDER_REJECTED /
+    ORDER_CANCELLED rows in the SAME transaction as the order (OrderEventRecorder -> OutboxService, propagation
+    MANDATORY so it cannot be called outside a business transaction).
+  - OutboxRelay (every 500 ms) reads unsent rows in id order with FOR UPDATE SKIP LOCKED, sends them with acks=all
+    and idempotent producers, and sets sent_at. If a send fails it stops the batch, so per-key order is kept, and
+    retries on the next run. Delivery to Kafka is at-least-once. Sent rows are deleted after 7 days.
+  - Rejections, placements, fills made by the market-open scheduler, and cancellations are all recorded. Scheduled
+    fills and rejections are now announced for the first time.
+  - Verified with a real broker: with Kafka stopped an order still returned 201, the two events waited in the
+    outbox (attempts = 1), and after Kafka restarted they were sent and audited.
+
+Phase 2  Notifications
+  - OrderNotificationConsumer (group leap-notifications) replaces OrderEventPublisher when Kafka is on:
+      orders.placed   status PENDING -> push PENDING to /user/queue/orders
+      orders.filled                  -> push EXECUTED to /user/queue/orders and a refresh to /user/queue/positions
+      orders.rejected origin SCHEDULED -> push REJECTED (a rejection at placement is already in the HTTP/STOMP reply)
+  - TradeNotificationConsumer (group leap-trade-notifications) consumes trades.executed separately, persists actual
+    BUY/SELL details in trade_notifications, and deduplicates through processed_events in the same transaction.
+    TradeNotificationPublisher sends the persisted notification to /user/queue/notifications only after commit.
+  - Authenticated REST: GET /yall/notifications?page=0&pageSize=20, PUT /yall/notifications/{id}/read, and
+    PUT /yall/notifications/read-all. Queries and updates are scoped to the authenticated user's ID; paged history
+    reconciles missed WebSocket messages. The history endpoints stay available while Kafka is disabled, but new
+    trade notifications are not produced in that mode.
+
+Phase 3  Audit and replay
+  - AuditConsumer (group leap-audit) copies every order and alert event into audit_log (migration V15). The event id
+    is the primary key and the insert is ON CONFLICT DO NOTHING, so redelivery or an offset-reset replay adds
+    nothing. A database trigger rejects UPDATE and DELETE on audit_log (append-only).
+  - Replay: stop the app, reset the group's offsets
+      kafka-consumer-groups.sh --bootstrap-server <b> --group leap-audit --reset-offsets --to-earliest --all-topics --execute
+    and start it again. Topic retention for order and alert topics is 30 days.
+
+Phase 4  Market data fan-out
+  - SyntheticTickService sends changed prices through PriceTickProducer to prices.ticks (key = symbol; unchanged
+    prices are not sent). PriceTickConsumer pushes them to /topic/prices.SYMBOL through the existing PriceStreamer
+    (throttle and dedupe unchanged). Each instance uses its own consumer group and starts at the latest offset,
+    because every instance must serve its own WebSocket clients.
+  - If Kafka is unreachable the producer pauses for 5 seconds and the tick job pushes directly, so prices keep
+    flowing. max.block.ms is 2 s so the 1 second job is never stalled for the 60 s default.
+
+Phase 5  Account-value snapshots
+  - AccountSnapshotConsumer (group leap-snapshots) refreshes the user's intraday chart point as soon as an order
+    fills, using IntradayAccountValueService.captureNow. The cron job stays as the safety net.
+  - Both now use an atomic upsert (ON CONFLICT (user_id, recorded_at) DO UPDATE). This also fixes an existing
+    risk: a duplicate row used to roll back the whole once-a-minute batch for every user.
+
+Phase 6  Price alerts (new feature)
+  - Migration V16 creates price_alerts. REST (only when Kafka is on): POST/GET /yall/alerts, DELETE /yall/alerts/{id}.
+    Direction ABOVE fires at or over the target, BELOW at or under. A target the market has already crossed is
+    rejected (alerts fire on price changes). Maximum 20 active alerts per user.
+  - PriceAlertConsumer (group leap-alerts) evaluates every tick. An alert becomes TRIGGERED with one conditional
+    UPDATE (status = 'ACTIVE'), so it fires exactly once even with several consumers or a redelivered tick. The
+    ALERT_TRIGGERED event goes through the outbox to alerts.triggered; AlertNotificationConsumer pushes it to
+    /user/queue/alerts (deduplicated). The Angular app does not subscribe to /user/queue/alerts yet, so alerts are
+    visible through the API and WebSocket but not in the UI.
+
+
+3. TOPICS
+---------
+  Topic              Key      Partitions  Retention  Producer                   Consumers (group)
+  orders.placed      userId   6           30 days    OutboxRelay                notifications, audit
+  orders.filled      userId   6           30 days    OutboxRelay                notifications, audit, snapshots
+  orders.rejected    userId   6           30 days    OutboxRelay                notifications, audit
+  orders.cancelled   userId   6           30 days    OutboxRelay                audit
+  trades.executed    userId   6           30 days    OutboxRelay                trade-notifications, insights, portfolio, admin-trading, snapshots, notifications
+  alerts.triggered   userId   6           30 days    OutboxRelay                alert-notifications, audit
+  prices.ticks       symbol   6           1 hour     PriceTickProducer          alerts, one group per instance
+  <topic>.DLT        -        1           30 days    error handler              manual
+
+Why userId for orders: balances are per user, so one user's events must stay in order. Cross-topic order is NOT
+guaranteed (placed vs filled), so consumers rely on orderId and status, never on arrival order.
+Why 6 partitions: volume is small; the count is fixed early because changing it later breaks key ordering.
+Settings: app.kafka.partitions (KAFKA_PARTITIONS), app.kafka.replicas (KAFKA_REPLICAS, use 3 in production).
+
+
+4. EVENT CONTRACT (version 1)
+-----------------------------
+Format: JSON text, key as string. Not Avro or Protobuf: see "Differences from the original plan".
+Headers on every outbox message: event-id, event-type, schema-version.
+
+OrderEvent (orders.*): eventId, eventType (ORDER_PLACED | ORDER_FILLED | ORDER_REJECTED | ORDER_CANCELLED),
+  schemaVersion, occurredAt, origin (PLACEMENT | SCHEDULED), orderId, clientOrderId, userId, username, symbol,
+  side, quantity, unitPrice, totalAmount, status, rejectionCode, rejectionReason, executedAt.
+  ORDER_PLACED status is PENDING for queued orders and RECEIVED otherwise.
+AlertTriggeredEvent: eventId, eventType, schemaVersion, occurredAt, alertId, userId, username, symbol, direction,
+  targetPrice, triggeredPrice.
+PriceTickEvent: symbol, price, ts.
+
+Compatibility rules: only add optional fields. Consumers ignore unknown fields (@JsonIgnoreProperties). The test
+EventContractTest pins the field names against src/test/resources/contracts/order-filled-v1.json.
+Code: server/src/main/java/com/neueda/leap/kafka/OrderEvent.java, AlertTriggeredEvent.java, PriceTickEvent.java.
+
+
+5. DELIVERY SEMANTICS AND FAILURE HANDLING
+------------------------------------------
+  - Producer: acks=all, enable.idempotence=true. Outbox to Kafka is at-least-once.
+  - Consumers: auto-commit off, ack-mode RECORD, isolation read_committed. Consumers that change state record the
+    event id in processed_events in the same transaction as their side effect, so effects happen once.
+  - Errors (KafkaConfig.kafkaErrorHandler): exponential backoff starting at 500 ms for about 7.5 s, then the record
+    is published to <topic>.DLT and the partition moves on. Malformed JSON and invalid ids (IllegalArgumentException,
+    JsonProcessingException) skip retries and go straight to the DLT. The DLT record carries the original topic,
+    partition, offset and exception in kafka_dlt-* headers. Counter: leap.kafka.dlt.published.
+  - Kafka down: orders are unaffected (outbox). Ticks fall back to direct pushes. Kafka consumers resume from
+    committed offsets. A WebSocket delivery can still be missed after the notification row commits; REST history
+    recovers it without reprocessing the trade or invalidating the committed order.
+
+
+6. SECURITY AND OPERATIONS
+--------------------------
+  - Actuator is on for health and metrics. /actuator/health is public. Everything else under /actuator needs the
+    TRADING_OPS role; other users now receive 403 JSON. SecurityConfig got an explicit access-denied handler,
+    because the default sent the response through /error where the JWT is gone, turning 403 into 401.
+  - Metrics: leap.outbox.pending, leap.outbox.oldest.age.seconds (a growing value means the relay is stuck),
+    leap.kafka.dlt.published, and Spring's kafka.consumer.fetch.manager.records.lag(.max/.avg) for consumer lag.
+  - STOMP: /user/queue/alerts and /user/queue/notifications are user-authorized in StompSecurityInterceptor.
+  - spring.datasource.hikari.schema is now pinned to leap_247. Earlier, a DB_URL without ?currentSchema=leap_247
+    (the local .env had one) sent every unqualified JdbcTemplate query to schema public, where the new tables do
+    not exist. This also affects the older JdbcUsageStore and JwtService, which now consistently use leap_247.
+
+
+7. FILES
+--------
+New (server/src/main/java/com/neueda/leap/):
+  kafka/Topics, OrderEvent, AlertTriggeredEvent, PriceTickEvent
+  kafka/OutboxService, OrderEventRecorder, OutboxRelay, OutboxMetrics, ProcessedEvents, KafkaConfig
+  kafka/OrderNotificationConsumer, AuditConsumer, AccountSnapshotConsumer, PriceTickProducer, PriceTickConsumer,
+        PriceAlertConsumer, AlertNotificationConsumer
+  model/PriceAlert, repository/PriceAlertRepository, controller/PriceAlertController
+  resources/db/migration/V14__order_client_order_id.sql, V15__kafka_outbox_processed_audit.sql, V16__price_alerts.sql
+Changed:
+  service/OrderService (replay, outbox events, replayed flag), model/OrderHistory, repository/OrderHistoryRepository
+  controller/BuyController (Idempotency-Key), ws/OrderStompController (no in-memory map)
+  ws/OrderEventPublisher (only when Kafka is off), config/StompSecurityInterceptor, config/SecurityConfig
+  fauxnance/SyntheticTickService, service/IntradayAccountValueService, repository/IntradayAccountValueHistoryRepository
+  application.yml, pom.xml (spring-kafka, actuator, test deps), docker-compose.yml (kafka profile),
+  api-contract/trading-api.yaml, .env.example
+
+
+8. CONFIGURATION
+----------------
+  app.kafka.enabled                   APP_KAFKA_ENABLED         default false
+  spring.kafka.bootstrap-servers      KAFKA_BOOTSTRAP_SERVERS   default localhost:9092 (containers: kafka:19092)
+  app.kafka.partitions / replicas     KAFKA_PARTITIONS / KAFKA_REPLICAS
+  app.kafka.relay.interval-ms=500, batch-size=100, retention-days=7
+Local run: docker compose --profile kafka up -d kafka, then
+  APP_KAFKA_ENABLED=true bash ./run-local.sh   (or set it in .env)
+
+
+9. TESTS
+--------
+  mvn test (server): 109 tests, 0 failures. New:
+  - OrderServiceTest        replay without trading, key reuse conflict, rejected order does not keep the key,
+                            events recorded for placement, scheduled fills and rejections.
+  - OrderEventRecorderTest  topic, key, payload, disabled mode.
+  - OrderNotificationConsumerTest, MarketDataAndAlertsTest (tick producer fallback, alert fires once, duplicates),
+    PriceAlertControllerTest, EventContractTest (golden JSON, forward compatibility, idempotent audit insert).
+  - KafkaPipelineTest       runs the real relay, listeners, retry and dead-letter handling against an embedded
+                            broker (@EmbeddedKafka). Only the database is mocked.
+  Manual end-to-end run (real Kafka container, real Postgres, REST plus a STOMP client): duplicate Idempotency-Key
+  returned the same order once; the order and a price alert reached the user over STOMP; audit_log held the events;
+  an UPDATE on audit_log was refused; an order placed while Kafka was down was delivered after restart.
+
+
+10. DIFFERENCES FROM THE ORIGINAL PLAN
+--------------------------------------
+  - JSON with a schemaVersion field instead of Avro/Protobuf and a Schema Registry. It avoids a new service and a
+    code-generation step. The contract is pinned by a golden-file test. Move to a registry before more teams consume
+    these topics.
+  - A polling outbox relay instead of Debezium CDC. It fits the project's existing @Scheduled style and needs no
+    extra containers. Expect up to about 0.5 s of added latency. Debezium can replace it later without changing the
+    outbox table or the producers.
+  - No Kafka transactions. The outbox gives the needed guarantee without coupling a DB transaction to a Kafka one.
+  - Kafka Streams risk checks and Kafka Connect sinks were deliberately left out: buying-power checks need the strong
+    consistency of the database lock, and there is no analytics target yet.
+
+
+11. KNOWN LIMITS
+----------------
+  - The tick producer runs inside the 1 second tick transaction, so a rolled-back tick may still be published.
+    Ticks are ephemeral, so this was accepted.
+  - TickLog, SyntheticTicker and the PriceStreamer sequence numbers are still per-JVM; running several API
+    instances still needs those moved out.
+  - Alerts exist only while Kafka is enabled, have no UI, and evaluate on price changes only.
+  - Migration V25 creates durable trade_notifications; its unique event UUID complements processed_events so a
+    replay cannot create duplicate user-facing history.
+  - The notification WebSocket queue is best-effort delivery, not a second outbox. The database row is authoritative;
+    clients recover delivery gaps through paginated REST history.
+  - A dead-lettered message is not retried automatically. Inspect <topic>.DLT and re-publish if appropriate.

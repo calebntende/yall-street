@@ -1,0 +1,123 @@
+
+<main class="dashboard">
+  <section class="page-heading" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">Instrument insights</p>
+      <h1 id="page-title">Instruments and classes</h1>
+      <p class="market-status">What clients trade most, and how it moves over time. <a class="back-link" routerLink="/analyst">← Analyst overview</a></p>
+    </div>
+    <div class="activity-range" role="group" aria-label="Time frame">
+        @for (option of rangeOptions; track option.days) {
+          <button type="button" [class.active]="days() === option.days" [attr.aria-pressed]="days() === option.days" [attr.aria-label]="option.name" (click)="selectRange(option.days)">{{ option.label }}</button>
+        }
+      </div>
+  </section>
+
+  <div class="content-grid">
+    <div class="main-column">
+      <section class="panel" id="instrument-activity" aria-labelledby="activity-heading">
+        <div class="panel-heading">
+          <div><p class="eyebrow">Order ranking</p><h2 id="activity-heading">Most-traded instruments</h2></div>
+        </div>
+        @if (loading() && !ranking()) {
+          <div class="chart-placeholder" role="status"><p>Loading completed trade activity…</p></div>
+        } @else if (error()) {
+          <div class="chart-placeholder" role="alert">
+            <p>Instrument activity could not be loaded.</p>
+            <button class="retry-button" type="button" (click)="retry()">Try again</button>
+          </div>
+        } @else if (!ranking()?.instruments?.length) {
+          <div class="chart-placeholder" role="status">
+            <span class="placeholder-icon" aria-hidden="true">⌁</span>
+            <p>No completed orders in this period</p>
+            <span>Pending, rejected, and cancelled orders are excluded.</span>
+          </div>
+        } @else {
+          <p class="chart-subtitle">Top {{ topInstruments().length }} by completed orders · {{ selectedRange().name.toLowerCase() }}</p>
+          <app-instrument-ranking-chart [instruments]="topInstruments()" />
+
+          <h3 class="subheading">Trend</h3>
+          @if (days() === 1) {
+            <p class="chart-note">Pick 1W or longer to see how these instruments trend over time.</p>
+          } @else {
+            <app-instrument-activity-chart [response]="activity()" [days]="days()" />
+          }
+
+          <button class="ranking-toggle" type="button" [attr.aria-expanded]="showFullRanking()" aria-controls="full-ranking" (click)="toggleFullRanking()">
+            {{ showFullRanking() ? 'Hide full ranking' : 'View full ranking (' + ranking()!.instruments.length + ')' }}
+          </button>
+          @if (showFullRanking()) {
+            <div class="ranking-table-wrap" id="full-ranking">
+              <table class="ranking-table">
+                <caption>All instruments ranked by completed orders · {{ selectedRange().name.toLowerCase() }}, compared with {{ selectedRange().previous }}</caption>
+                <thead>
+                  <tr><th scope="col">Rank</th><th scope="col">Instrument</th><th scope="col">Orders</th><th scope="col">Buy</th><th scope="col">Sell</th><th scope="col">Share</th><th scope="col">Before</th><th scope="col">Move</th></tr>
+                </thead>
+                <tbody>
+                  @for (instrument of ranking()!.instruments; track instrument.symbol) {
+                    <tr>
+                      <td>{{ instrument.rank }}</td>
+                      <th scope="row">{{ instrument.symbol }}</th>
+                      <td>{{ instrument.executionCount }}</td>
+                      <td>{{ instrument.buyCount }}</td>
+                      <td>{{ instrument.sellCount }}</td>
+                      <td>{{ instrument.sharePercent }}%</td>
+                      <td>{{ instrument.previousExecutionCount }}</td>
+                      <td><span [class]="'move ' + movement(instrument).kind">{{ movement(instrument).text }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <p class="chart-note">Completed orders from all accounts; “Before” and “Move” compare with {{ selectedRange().previous }}.</p>
+        }
+      </section>
+
+    </div>
+
+    <aside class="side-column" aria-label="Instrument classes">
+      <section class="panel" id="asset-classes" aria-labelledby="classes-heading">
+        <div class="panel-heading">
+          <div><p class="eyebrow">Trading volume</p><h2 id="classes-heading">Most-traded instrument classes</h2></div>
+        </div>
+        @if (loading() && !classes()) {
+          <div class="chart-placeholder" role="status"><p>Loading instrument classes…</p></div>
+        } @else if (!classes()) {
+          <div class="chart-placeholder" role="alert"><p>Instrument classes could not be loaded.</p></div>
+        } @else if (!classes()!.classes.length) {
+          <div class="chart-placeholder" role="status"><span class="placeholder-icon" aria-hidden="true">▥</span><p>No completed orders in this period</p></div>
+        } @else {
+          <p class="chart-subtitle">Completed orders by asset class · {{ selectedRange().name.toLowerCase() }}</p>
+          <app-instrument-ranking-chart [instruments]="classBars()" subject="instrument classes" />
+          <div class="ranking-table-wrap">
+            <table class="ranking-table class-table">
+              <caption>Class detail, compared with {{ selectedRange().previous }}</caption>
+              <thead>
+                <tr><th scope="col">Class</th><th scope="col">Instruments</th><th scope="col">Top instrument</th><th scope="col">Orders</th><th scope="col">Before</th></tr>
+              </thead>
+              <tbody>
+                @for (item of classes()!.classes; track item.assetClass) {
+                  <tr>
+                    <th scope="row">{{ item.assetClass }}</th>
+                    <td>{{ item.instrumentCount }}</td>
+                    <td>{{ item.topSymbol }}</td>
+                    <td>{{ item.executionCount }}</td>
+                    <td>{{ item.previousExecutionCount }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="chart-note">Classes come from each instrument’s asset type. Only equities and ETFs are tradable today.</p>
+        }
+      </section>
+    </aside>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <span>Investing involves risk, including loss of principal. Market data is for demonstration only.</span>
+  <nav aria-label="Footer links"><a href="#disclosures">Disclosures</a><a href="#privacy">Privacy</a><a href="#support">Support</a></nav>
+  <span>© 2026 Y’all St.</span>
+</footer>

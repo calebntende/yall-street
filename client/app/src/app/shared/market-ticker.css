@@ -1,0 +1,58 @@
+:host { display: block; margin-bottom: 16px; }
+/* A flat band between two hairlines, like a finance-site ticker, rather than a card. */
+.markets { padding: 8px 4px 5px; border-block: 1px solid var(--color-border); color: var(--color-text); }
+.markets-row { display: flex; align-items: center; gap: 14px; }
+.markets-head { display: flex; flex: none; align-items: center; gap: 10px; }
+.markets-icon { width: 26px; height: 26px; fill: var(--color-positive); stroke: var(--color-positive); stroke-width: 1.8; stroke-linecap: round; }
+.markets-icon path { fill: none; }
+.markets-icon.closed { fill: var(--color-muted); stroke: var(--color-muted); }
+.markets-title { display: flex; flex-direction: column; }
+.markets-head h2 { margin: 0; font: 700 .95rem/1.25 var(--font-body); white-space: nowrap; }
+.market-status { color: var(--color-muted); font-size: .7rem; white-space: nowrap; }
+
+ul { margin: 0; padding: 0; list-style: none; }
+.ticker { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; }
+.ticker-scroller { flex: 1; min-width: 0; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+/* Soft edge where more items continue, so a partly visible item reads as "scroll for more" rather than clipped. */
+.ticker-scroller.fade-end { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.ticker-scroller.fade-start { mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+.ticker-scroller.fade-start.fade-end { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+.ticker-scroller::-webkit-scrollbar { display: none; }
+.ticker-scroller:focus-visible, .ticker-button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+/* Items size to their content so figures are never clipped; the row scrolls when they exceed the width. */
+.ticker-track { display: flex; width: max-content; min-width: 100%; }
+.ticker-item { flex: 1 0 auto; padding: 2px 8px 2px 12px; scroll-snap-align: start; }
+.ticker-visual { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ticker-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ticker-name { color: var(--color-link); font-size: .8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ticker-value { font: 500 .88rem/1.3 var(--font-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ticker-change { display: flex; gap: 6px; font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.unavailable { color: var(--color-muted); font-size: .85rem; font-weight: 500; }
+.ticker-visual app-sparkline { flex: none; width: 40px; height: 24px; }
+
+/* Direction color applies to the change figures only; the +/− signs carry the meaning without color. */
+[data-tone='up'] .ticker-change { color: var(--color-positive); }
+[data-tone='down'] .ticker-change { color: var(--color-negative); }
+[data-tone='flat'] .ticker-change { color: var(--color-muted); }
+
+.ticker-nav { display: flex; flex: none; align-items: center; gap: 4px; }
+.ticker-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-text); cursor: pointer; }
+.ticker-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ticker-button:hover:not(:disabled) { background: var(--color-hover); }
+.ticker-button:disabled { color: var(--color-muted); opacity: .55; cursor: default; }
+
+.markets-note { margin: 3px 0 0; color: var(--color-muted); font-size: .66rem; line-height: 1.4; }
+.markets-state { padding: 6px 0; color: var(--color-muted); font-size: .85rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 760px) {
+  .markets { padding: 8px 2px 5px; }
+  /* Title and arrows share the first line; the ticker gets the full width below. */
+  .markets-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'head nav' 'ticker ticker'; gap: 6px 8px; }
+  .markets-head { grid-area: head; }
+  .ticker { display: contents; }
+  .ticker-scroller { grid-area: ticker; }
+  .ticker-nav { grid-area: nav; }
+  .markets-state { grid-area: ticker; }
+  .ticker-button { width: 36px; height: 36px; }
+}

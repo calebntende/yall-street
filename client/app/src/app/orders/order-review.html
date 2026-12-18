@@ -1,0 +1,66 @@
+<main class="review-page">
+  <button class="back-link" type="button" (click)="backToOrders()">← Back to order ticket</button>
+  <section class="page-heading">
+    <p class="eyebrow">Final step · Demo {{ draft?.orderType === 'LIMIT' ? 'limit' : 'market' }} order</p>
+    <h1>Review and confirm</h1>
+    <p class="intro">Check the details below. No order is placed until you confirm.</p>
+  </section>
+
+  @if (draft; as orderDraft) {
+    <div class="review-layout">
+      <section class="review-card" [class.sell-card]="orderDraft.side === 'sell'" aria-labelledby="review-title">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">{{ orderDraft.side === 'buy' ? 'Buy order' : 'Sell order' }}</p>
+            <h2 id="review-title">{{ orderDraft.side === 'buy' ? 'You are buying' : 'You are selling' }} {{ orderDraft.symbol }}</h2>
+            <p class="asset-name">{{ orderDraft.companyName }}</p>
+          </div>
+          <span class="side-badge" [class.sell-badge]="orderDraft.side === 'sell'">{{ orderDraft.side | uppercase }}</span>
+        </div>
+
+        <dl class="order-details">
+          <div><dt>Account</dt><dd>{{ authUser }}</dd></div>
+          <div><dt>Order type</dt><dd>{{ orderDraft.orderType }}</dd></div>
+          <div><dt>Quantity</dt><dd>{{ orderDraft.quantity }} {{ orderDraft.quantity === 1 ? 'share' : 'shares' }}</dd></div>
+          <div><dt>{{ orderDraft.orderType === 'LIMIT' ? 'Limit price per share' : 'Estimated price per share' }}</dt><dd>{{ money(orderDraft.limitPrice ?? orderDraft.estimatedUnitPrice) }}</dd></div>
+        </dl>
+
+        @if (orderDraft.orderType === 'LIMIT') {
+          <div class="notice" role="note">
+            <strong>Limit price.</strong> This order will only execute at your limit price or better. It may remain pending until the market reaches that price.
+          </div>
+        } @else {
+          <div class="notice" role="note">
+            <strong>Demo quote only.</strong> The server uses its latest stored quote when you confirm. The execution price and total may differ from this estimate.
+          </div>
+        }
+
+        @if (marketOpen === false) {
+          <div class="market-closed-notice" role="status">
+            <strong>Market is closed.</strong> Confirming this order schedules it for execution when the market reopens. The order will use the quote and recheck available cash or shares at that time.
+          </div>
+        }
+
+        @if (message) { <p class="error-message" role="alert">{{ message }}</p> }
+
+        <div class="review-actions">
+          <button class="secondary-button" type="button" (click)="editOrder()" [disabled]="submitting">Edit order</button>
+          <button class="primary-button" type="button" (click)="confirmOrder()" [disabled]="submitting">
+            {{ submitting ? 'Submitting…' : 'Confirm ' + orderDraft.side + ' order' }}
+          </button>
+        </div>
+      </section>
+
+      <aside class="total-card" aria-label="Order grand total">
+        <p class="eyebrow">Order grand total</p>
+        <p class="total-caption">Estimated {{ orderDraft.side === 'buy' ? 'amount to pay' : 'amount to receive' }}</p>
+        <p class="grand-total">{{ money(estimatedTotal) }}</p>
+        <p class="total-footnote">{{ orderDraft.quantity }} {{ orderDraft.quantity === 1 ? 'share' : 'shares' }} × {{ money(orderDraft.limitPrice ?? orderDraft.estimatedUnitPrice) }} per share</p>
+        <div class="total-divider"></div>
+        <p class="total-type">{{ orderDraft.side === 'buy' ? 'BUY ORDER' : 'SELL ORDER' }} · {{ orderDraft.orderType }}</p>
+      </aside>
+    </div>
+  }
+</main>
+
+<footer class="site-footer"><span>Investing involves risk, including loss of principal. Demo orders only.</span><span>© 2026 Y’all St.</span></footer>

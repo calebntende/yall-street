@@ -1,0 +1,8 @@
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev
+
+app:
+  jwt:
+    # Local-only signing key. Never activate the dev profile in deployed environments.
+    secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}

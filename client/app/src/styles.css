@@ -1,0 +1,61 @@
+/* Design tokens: Warm Sandstone (light) and midnight navy (dark). Reference these from component CSS instead of hard-coding colors. */
+:root, :root[data-theme='light'] {
+  color-scheme: light;
+  --font-heading: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Warm Sandstone */
+  --color-bg: #f3ede4; --color-surface: #fcf9f5; --color-surface-2: #f7f1e9; --color-hover: #ede2d4; --color-tooltip: #fcf9f5;
+  --color-logo: #064e3b; --color-logo-dark: #065f46;
+  --color-brand: #8b6545; --color-brand-dark: #6f4f33; --color-on-brand: #ffffff; --color-link: #6f4f33; --color-focus: #8b6545; --focus-rgb: 139 101 69;
+  --color-positive: #287a50; --color-negative: #b53d3d;
+  --color-positive-bg: #dceee2; --color-negative-bg: #f5deda;
+  --color-text: #30261e; --color-secondary: #796a5b; --color-muted: #6b5d4f; --color-subtle: #6b5d4f; --color-border: #ddd0c0; --color-divider: #ddd0c0; --color-grid: #e9dfd2;
+  --color-nav-bg: #e6d8c7; --color-search-bg: #fcf9f5; --color-banner-bg: #e6d8c7;
+  --color-inspection: #2f6aa8; --color-logo-ring: #34d39966;
+  --color-warning-bg: #f3e6c9; --color-warning-border: #cdb98a; --color-warning-text: #6a5424;
+  --color-buy: #287a50; --color-sell: #b53d3d; --color-on-trade: #ffffff;
+  --radius-card: 14px; --shadow-card: 0 1px 2px rgb(48 38 30 / 6%);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #0b1525; --color-surface: #122238; --color-surface-2: #1e293b; --color-hover: #1c2738; --color-tooltip: #1e293b;
+  --color-brand: #064e3b; --color-brand-dark: #065f46; --color-on-brand: #ffffff; --color-link: #34d399; --color-focus: #34d399; --focus-rgb: 52 211 153;
+  --color-buy: #00d96f; --color-sell: #ff6469; --color-on-trade: #0b1525;
+  --color-positive: #22c55e; --color-negative: #f87171;
+  --color-positive-bg: #14532d; --color-negative-bg: #450a0a;
+  --color-text: #f1f5f9; --color-muted: #94a3b8; --color-subtle: #7c8ba1; --color-border: #263449; --color-divider: #1e293b; --color-grid: #172033;
+  --color-nav-bg: #0b1525; --color-search-bg: #122238; --color-banner-bg: #0b1525;
+  --color-inspection: #60a5fa; --color-logo-ring: #34d39966;
+  --color-warning-bg: #3b2f0b; --color-warning-border: #6b5416; --color-warning-text: #fcd34d;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 30%);
+}
+* { box-sizing: border-box; }
+html { min-width: 320px; background: var(--color-bg); scroll-behavior: smooth; }
+/* Shared typography: every page heading and card heading uses these tokens. */
+:root {
+  --h1-size: clamp(1.8rem, 4vw, 2.45rem); --h1-weight: 500; --h1-spacing: -.035em; --h1-line: 1.15;
+  --h2-size: 1.42rem; --h2-weight: 500; --h2-spacing: -.02em; --h2-line: 1.2;
+  --label-size: .72rem; --label-weight: 650; --text-secondary-size: .85rem;
+}
+.page-title { margin: 0; color: var(--color-text); font: var(--h1-weight) var(--h1-size)/var(--h1-line) var(--font-heading); letter-spacing: var(--h1-spacing); text-transform: none; }
+.card-title { margin: 0; color: var(--color-text); font: var(--h2-weight) var(--h2-size)/var(--h2-line) var(--font-heading); letter-spacing: var(--h2-spacing); }
+body { font-variant-numeric: tabular-nums; }
+body { min-width: 320px; min-height: 100vh; margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); }
+button, input, select { font: inherit; }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+
+/* Price flash (see PriceFlashDirective): hold briefly, then fade. Light mode uses soft tinted backgrounds with the movement color as text. */
+:root, :root[data-theme='dark'] { --flash-up: rgb(0 122 61 / 90%); --flash-down: rgb(198 40 40 / 90%); --flash-text: #fff; --tone-positive: var(--color-positive); --tone-negative: var(--color-negative); }
+:root[data-theme='light'] { --flash-up: var(--color-positive-bg); --flash-down: var(--color-negative-bg); }
+:root[data-theme='light'] .flash-up { --flash-text: #1f6b43; }
+:root[data-theme='light'] .flash-down { --flash-text: #9c2f2f; }
+.flash-up, .flash-down { animation: 700ms ease-out both; }
+.flash-up { animation-name: flash-up; }
+.flash-down { animation-name: flash-down; }
+@keyframes flash-up { 0%, 45% { background-color: var(--flash-up); color: var(--flash-text); } 100% { background-color: transparent; } }
+@keyframes flash-down { 0%, 45% { background-color: var(--flash-down); color: var(--flash-text); } 100% { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .flash-up, .flash-down { animation: none; color: var(--flash-text); }
+  .flash-up { background-color: var(--flash-up); }
+  .flash-down { background-color: var(--flash-down); }
+}

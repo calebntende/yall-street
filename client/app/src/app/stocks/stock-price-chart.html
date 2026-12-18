@@ -1,0 +1,85 @@
+<div class="chart-card">
+  <div class="chart-toolbar">
+    <div class="range-tabs" role="group" aria-label="Chart time range">
+      @for (item of ranges; track item) {
+        <button type="button" [class.active]="range === item" [attr.aria-pressed]="range === item" (click)="select(item)">{{ item }}</button>
+      }
+    </div>
+    @if (selectionView; as sel) {
+      <div class="selection-summary" role="status" [style.--selection-color]="sel.color">
+        <span class="selection-range">{{ sel.label }}</span>
+        <strong class="selection-change">{{ sel.changeText }}</strong>
+        <button type="button" class="selection-reset" (click)="resetSelection()" aria-label="Reset selected range">Reset</button>
+      </div>
+    }
+  </div>
+
+  <div class="chart-surface" [style.height.px]="height">
+    @if (loading && !hasData) {
+      <div class="chart-skeleton" role="status" aria-label="Loading chart"></div>
+    } @else if (error && !hasData) {
+      <p class="chart-message" role="alert">Chart data is unavailable right now.</p>
+    } @else if (!hasData) {
+      <p class="chart-message">No historical data available for this period.</p>
+    } @else {
+      <svg class="chart-svg" [attr.width]="width" [attr.height]="height" [attr.viewBox]="'0 0 ' + width + ' ' + height" tabindex="0" role="img"
+        [attr.aria-label]="symbol + ' price chart, range ' + range + '. Use left and right arrow keys to inspect prices, and hold Shift with the arrows to select a range.'"
+        (pointermove)="onPointerMove($event)" (pointerleave)="clearHover()" (pointerdown)="onPointerDown($event)"
+        (pointerup)="onPointerUp($event)" (pointercancel)="onPointerCancel($event)"
+        (keydown)="onKeydown($event)" (blur)="clearHover()">
+        <defs>
+          <linearGradient id="spc-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" [attr.stop-color]="color" stop-opacity=".14"/>
+            <stop offset="100%" [attr.stop-color]="color" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        @for (tick of yTicks; track $index) {
+          <line class="gridline" [attr.x1]="plotLeft" [attr.x2]="plotRight" [attr.y1]="tick.y" [attr.y2]="tick.y"/>
+          <text class="axis-label" [attr.x]="plotRight + 8" [attr.y]="tick.y + 4">{{ tick.label }}</text>
+        }
+        @for (tick of xTicks; track $index) {
+          <text class="axis-label x-label" [attr.x]="tick.x" [attr.y]="height - 8" text-anchor="middle">{{ tick.label }}</text>
+        }
+        @if (referenceY !== null) {
+          <line class="reference-line" [attr.x1]="plotLeft" [attr.x2]="plotRight" [attr.y1]="referenceY" [attr.y2]="referenceY"/>
+        }
+        @if (selectionView; as sel) {
+          <clipPath [attr.id]="sel.clipId" clipPathUnits="userSpaceOnUse">
+            <rect [attr.x]="sel.start.x" [attr.y]="0" [attr.width]="sel.end.x - sel.start.x" [attr.height]="height"/>
+          </clipPath>
+          <path class="dimmed" [attr.d]="areaPath" fill="url(#spc-fill)"/>
+          <path class="price-line dimmed" [attr.d]="linePath" [attr.stroke]="color" fill="none"/>
+          <path class="selected-area" [attr.d]="areaPath" [attr.fill]="sel.color" [attr.clip-path]="'url(#' + sel.clipId + ')'"/>
+          <path class="price-line selected-line" [attr.d]="linePath" [attr.stroke]="sel.color" fill="none" [attr.clip-path]="'url(#' + sel.clipId + ')'"/>
+        } @else {
+          <path [attr.d]="areaPath" fill="url(#spc-fill)"/>
+          <path class="price-line" [attr.d]="linePath" [attr.stroke]="color" fill="none"/>
+        }
+        @if (selectionView; as sel) {
+          @for (handle of [{ key: 'start', point: sel.start, text: sel.startText, name: 'Selection start' }, { key: 'end', point: sel.end, text: sel.endText, name: 'Selection end' }]; track handle.key) {
+            <g class="sel-handle" tabindex="0" role="slider" [attr.aria-label]="handle.name"
+              [attr.aria-valuemin]="0" [attr.aria-valuemax]="coordinates.length - 1"
+              [attr.aria-valuenow]="handle.key === 'start' ? selected!.start : selected!.end"
+              [attr.aria-valuetext]="handle.text + ' at ' + (handle.point.time | date:'medium')"
+              (pointerdown)="onHandleDown($event, $any(handle.key))" (keydown)="onHandleKeydown($event, $any(handle.key))">
+              <line class="sel-hit" [attr.x1]="handle.point.x" [attr.x2]="handle.point.x" [attr.y1]="plotTop" [attr.y2]="plotBottom"/>
+              <line class="sel-boundary" [attr.x1]="handle.point.x" [attr.x2]="handle.point.x" [attr.y1]="plotTop" [attr.y2]="plotBottom" [attr.stroke]="sel.color"/>
+              <circle class="marker" [attr.cx]="handle.point.x" [attr.cy]="handle.point.y" r="5" [attr.stroke]="sel.color"/>
+              <text class="sel-value" [attr.x]="handle.point.x" [attr.y]="labelY(handle.point.y)" [attr.text-anchor]="labelAnchor(handle.point.x)" [attr.fill]="sel.color">{{ handle.text }}</text>
+            </g>
+          }
+        }
+        @if (hover; as point) {
+          <line class="crosshair" [attr.x1]="point.x" [attr.x2]="point.x" [attr.y1]="plotTop" [attr.y2]="plotBottom"/>
+          <circle class="marker" [attr.cx]="point.x" [attr.cy]="point.y" r="5" [attr.stroke]="color"/>
+        }
+      </svg>
+      @if (hover; as point) {
+        <div class="tooltip" [style.left.px]="tooltipLeft" role="status">
+          <strong>{{ point.price }}</strong>
+          <span>{{ point.label }}</span>
+        </div>
+      }
+    }
+  </div>
+</div>

@@ -1,0 +1,118 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: leap_trading
+      POSTGRES_USER: leap_app
+      POSTGRES_PASSWORD: local-only-change-me
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leap_app -d leap_trading"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Optional Kafka broker (KRaft, no ZooKeeper). Start with: docker compose --profile kafka up -d kafka
+  # Host apps use localhost:9092; the containerized server uses kafka:19092. Then run the API with APP_KAFKA_ENABLED=true.
+  kafka:
+    profiles: [kafka]
+    image: apache/kafka:3.8.0
+    restart: unless-stopped
+    environment:
+      # Caps the broker JVM (default 1 GiB) so a small dev VM keeps headroom; raise via KAFKA_HEAP_OPTS if needed.
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS:--Xms512m -Xmx512m}
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "9092:9092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  # Optional local Python service. Start with: docker compose --profile insights up -d insights
+  insights:
+    profiles: [insights]
+    build: ./insights
+    environment:
+      INSIGHTS_HOST: 0.0.0.0
+      INSIGHTS_PORT: 8000
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # Optional external STOMP broker. run-local.sh starts it and enables the relay by default;
+  # standalone Compose users can run this profile and configure the server with WS_RELAY_ENABLED=true.
+  rabbitmq:
+    profiles: [relay]
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    command: sh -c "rabbitmq-plugins enable --offline rabbitmq_stomp && exec rabbitmq-server"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${WS_RELAY_LOGIN:-leap_local}
+      RABBITMQ_DEFAULT_PASS: ${WS_RELAY_PASSCODE:-local-only-change-me}
+    ports:
+      - "${WS_RELAY_PORT:-61613}:61613"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Run with: docker compose --profile app up --build (needs target/team-skeleton.jar from `mvn package`).
+  # Scale with `--scale server=N`; every replica uses the same postgres service and JWT secret, and gets its own host port in 8083-8093.
+  server:
+    profiles: [app]
+    build: ./server
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ -z "$$FAUXNANCE_API_KEY" ]; then
+          echo "FAUXNANCE_API_KEY is not set. A Fauxnance API key is required for stock prices: copy .env.example to .env and add your own key." >&2
+          exit 1
+        fi
+        exec java -jar app.jar
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/leap_trading?currentSchema=leap_247
+      DB_USERNAME: leap_app
+      DB_PASSWORD: local-only-change-me
+      FAUXNANCE_API_KEY: ${FAUXNANCE_API_KEY:-}
+      FAUXNANCE_BASE_URL: ${FAUXNANCE_BASE_URL:-https://api.fauxnance.neueda.com/v1}
+      APP_KAFKA_ENABLED: ${APP_KAFKA_ENABLED:-false}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:19092}
+      PYTHON_INTELLIGENCE_ENABLED: ${PYTHON_INTELLIGENCE_ENABLED:-false}
+      PYTHON_INTELLIGENCE_URL: ${PYTHON_INTELLIGENCE_URL:-http://insights:8000}
+      PYTHON_INTELLIGENCE_TIMEOUT_SECONDS: ${PYTHON_INTELLIGENCE_TIMEOUT_SECONDS:-5}
+    ports:
+      - "8083-8093:8083"
+
+volumes:
+  postgres-data:
+  kafka-data:

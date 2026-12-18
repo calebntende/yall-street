@@ -1,0 +1,14 @@
+:host { display: block; min-height: 100vh; color: var(--color-text); }
+.account-page { max-width: 880px; margin: 0 auto; padding: 32px 26px 40px; }
+h1 { margin: 0 0 23px; font: 600 clamp(1.8rem, 3vw, 2.45rem)/1.15 var(--font-heading); letter-spacing: -.03em; }
+.panel { padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-card); }
+.eyebrow { margin: 0 0 5px; color: var(--color-muted); font-size: .68rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+h2 { margin: 0; font: 600 1.42rem/1.2 var(--font-heading); letter-spacing: -.02em; }
+.lead { margin: 8px 0 20px; color: var(--color-muted); font-size: .9rem; }
+.details { display: grid; gap: 12px; margin: 0; }
+.details div { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--color-border); }
+.details dt { color: var(--color-muted); font-size: .85rem; }
+.details dd { margin: 0; font-weight: 600; text-align: right; }
+.status { margin: 0; color: var(--color-muted); font-size: .85rem; }
+.error { margin: 0; color: var(--color-negative); font-size: .85rem; }
+@media (max-width: 640px) { .account-page { padding: 20px 14px 32px; } }

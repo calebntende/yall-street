@@ -1,0 +1,24 @@
+<ul class="side-legend" aria-label="Bar colours; hover a colour for its order count">
+  <li><span class="swatch buy" aria-hidden="true"></span>Buy orders</li>
+  <li><span class="swatch sell" aria-hidden="true"></span>Sell orders</li>
+</ul>
+
+<ol class="ranking-bars" [attr.aria-label]="'Top ' + subject + ' by completed orders, split into buy and sell'">
+  @for (instrument of instruments; track instrument.symbol; let index = $index) {
+    <li [attr.aria-label]="label(instrument)">
+      <span class="bar-rank">{{ instrument.rank }}</span>
+      <span class="bar-symbol"><i class="symbol-dot" [style.background-color]="color(index)" aria-hidden="true"></i>{{ instrument.symbol }}</span>
+      <span class="bar-track" aria-hidden="true">
+        <span class="bar-stack" [style.width.%]="barWidth(instrument)">
+          @if (instrument.buyCount) {
+            <span class="segment buy" tabindex="0" [style.width.%]="segmentWidth(instrument, instrument.buyCount)" [attr.data-tip]="tip(instrument.buyCount, 'buy')"></span>
+          }
+          @if (instrument.sellCount) {
+            <span class="segment sell" tabindex="0" [style.width.%]="segmentWidth(instrument, instrument.sellCount)" [attr.data-tip]="tip(instrument.sellCount, 'sell')"></span>
+          }
+        </span>
+      </span>
+      <span class="bar-total"><strong>{{ instrument.executionCount }}</strong><small>{{ instrument.sharePercent }}%</small></span>
+    </li>
+  }
+</ol>

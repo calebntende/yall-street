@@ -1,0 +1,47 @@
+<form class="symbol-search" role="search" (submit)="submitSearch($event)">
+  <label class="visually-hidden" for="symbol-search">Search for tickers or companies</label>
+  <input #searchInput id="symbol-search" name="q" type="text" placeholder="Search for tickers or companies" autocomplete="off" maxlength="40"
+    role="combobox" aria-controls="symbol-results" aria-autocomplete="list" [attr.aria-expanded]="showSearchDropdown()" [attr.aria-activedescendant]="activeId()"
+    [value]="query()" (input)="onInput($any($event.target).value)" (keydown)="onKeydown($event)" (focus)="dropdownOpen.set(true)">
+  @if (query()) {
+    <button class="search-clear" type="button" aria-label="Clear search" (click)="clear(searchInput)">✕</button>
+  }
+  <button class="search-submit" type="submit" aria-label="Search">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="10.8" cy="10.8" r="6.3"></circle>
+      <path d="m15.4 15.4 4.1 4.1"></path>
+    </svg>
+  </button>
+  @if (showSearchDropdown()) {
+    <div class="search-results">
+      @if (watchlist.error()) { <div class="search-state" role="alert">{{ watchlist.error() }}</div> }
+      @if (state() === 'loading') {
+        <div class="search-state" role="status">Searching…</div>
+      } @else if (state() === 'error') {
+        <div class="search-state" role="alert">Symbol search is unavailable. <button type="button" (click)="retry()">Try again</button></div>
+      } @else if (state() === 'ready' && !results().length) {
+        <div class="search-state" role="status">No results found.</div>
+      }
+      <ul id="symbol-results" role="listbox" aria-label="Search suggestions">
+        @for (option of options(); track option.symbol; let i = $index) {
+          <li role="option" [id]="'search-option-' + i" [attr.aria-selected]="i === activeIndex()" [class.active]="i === activeIndex()"
+            (mousedown)="$event.preventDefault()" (click)="chooseSearch(option.symbol)" (mouseenter)="activeIndex.set(i)">
+            @if (option.lookup) {
+              <strong class="sym">Look up {{ option.symbol }}</strong><span class="name">{{ option.name }}</span>
+            } @else {
+              <strong class="sym">@for (part of parts(option.symbol); track $index) {<span [class.hit]="part.match">{{ part.text }}</span>}</strong>
+              <span class="name">@for (part of parts(option.name); track $index) {<span [class.hit]="part.match">{{ part.text }}</span>}</span>
+              <span class="meta">{{ option.type }}@if (option.type && option.exchange) { · }{{ option.exchange }}</span>
+              <button class="watchlist-toggle" type="button" [disabled]="watchlist.pending()"
+                [attr.aria-label]="watchlist.has(option.symbol) ? 'Remove ' + option.symbol + ' from watchlist' : 'Add ' + option.symbol + ' to watchlist'"
+                [attr.aria-pressed]="watchlist.has(option.symbol)" [title]="watchlist.has(option.symbol) ? 'Remove from watchlist' : 'Add to watchlist'"
+                (mousedown)="$event.preventDefault()" (click)="toggleWatchlist($event, option.symbol)">
+                {{ watchlist.has(option.symbol) ? '★' : '☆' }}
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  }
+</form>

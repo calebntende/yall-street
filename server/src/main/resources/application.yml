@@ -1,0 +1,122 @@
+# Server configuration: PostgreSQL connection, Flyway migrations, and JWT settings.
+server:
+  port: ${SERVER_PORT:8083}
+
+spring:
+  config:
+    # Optional dotenv file at the repo root (run from server/ or the root); real environment variables win.
+    import: optional:file:../.env[.properties],optional:file:./.env[.properties]
+  web:
+    resources:
+      static-locations: classpath:/static/,file:../client/
+  application:
+    name: stock-trading-server
+  autoconfigure:
+    # We use JWTs, so Spring's default generated "user" login is not needed.
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/leap_trading?currentSchema=leap_247}
+    username: ${DB_USERNAME:leap_app}
+    password: ${DB_PASSWORD:local-only-change-me}
+    hikari:
+      # JdbcTemplate queries are unqualified; pin the schema so a DB_URL without currentSchema cannot send them to public.
+      schema: leap_247
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      # Validate against the Flyway schema, not a stale same-named table in public.
+      hibernate.default_schema: leap_247
+  flyway:
+    locations: classpath:db/migration
+    schemas: leap_247
+    default-schema: leap_247
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      auto-create: ${APP_KAFKA_ENABLED:false}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        # Fail fast when the broker is down so the 1 s tick job is never stalled for the 60 s default.
+        max.block.ms: 2000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      isolation-level: read_committed
+      max-poll-records: 50
+    listener:
+      ack-mode: record
+
+management:
+  health:
+    kafka:
+      enabled: ${APP_KAFKA_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  python-intelligence:
+    enabled: ${PYTHON_INTELLIGENCE_ENABLED:false}
+    url: ${PYTHON_INTELLIGENCE_URL:http://localhost:8000}
+    timeout-seconds: ${PYTHON_INTELLIGENCE_TIMEOUT_SECONDS:5}
+  kafka:
+    # Off by default: the app then behaves exactly as before (in-process events, direct STOMP pushes, no alerts API).
+    enabled: ${APP_KAFKA_ENABLED:false}
+    partitions: ${KAFKA_PARTITIONS:6}
+    replicas: ${KAFKA_REPLICAS:1}
+    relay:
+      interval-ms: 500
+      batch-size: 100
+      retention-days: 7
+
+  insights:
+    # Portfolio Intelligence thresholds (fractions are 0-1). Defaults live in InsightProperties; override here or via env.
+    sector-concentration: ${INSIGHTS_SECTOR_CONCENTRATION:0.60}
+    stock-concentration: ${INSIGHTS_STOCK_CONCENTRATION:0.30}
+    price-move: ${INSIGHTS_PRICE_MOVE:0.05}
+    volume-multiple: 2.0
+    high-correlation: 0.80
+    cash-concentration: 0.40
+    trading-frequency-multiple: 2.0
+    trading-frequency-min-trades: 5
+    benchmark-margin: 0.0
+    benchmark-symbol: SPY
+    expiry-hours: 72
+    stale-seconds: 60
+    simulation-requests-per-window: 12
+    simulation-window-seconds: 10
+
+  websocket:
+    # Browser origins allowed to open /ws (never '*').
+    allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost:8083}
+    # Override the relay credentials and virtual host for deployments; defaults match the local RabbitMQ Compose broker.
+    relay:
+      enabled: ${WS_RELAY_ENABLED:false}
+      host: ${WS_RELAY_HOST:localhost}
+      port: ${WS_RELAY_PORT:61613}
+      virtual-host: ${WS_RELAY_VIRTUAL_HOST:/}
+      login: ${WS_RELAY_LOGIN:leap_local}
+      passcode: ${WS_RELAY_PASSCODE:local-only-change-me}
+    # At most one price message per symbol per this many milliseconds.
+    price-min-interval-ms: 200
+  jwt:
+    # Production/non-dev profiles must provide JWT_SECRET; the dev profile supplies a local-only fallback.
+    secret: ${JWT_SECRET}
+    # A token stops working after this many minutes (BR-03: time-limited sessions).
+    expiration-minutes: 60
+
+# Fauxnance market data. The key is read only from the environment and is never sent to the browser.
+fauxnance:
+  base-url: ${FAUXNANCE_BASE_URL:https://api.fauxnance.neueda.com/v1}
+  api-key: ${FAUXNANCE_API_KEY:}
+  daily-cap: ${FAUXNANCE_DAILY_CAP:1000}
+  poll-interval-seconds: ${FAUXNANCE_POLL_SECONDS:30}

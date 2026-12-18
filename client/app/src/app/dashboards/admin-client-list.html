@@ -1,0 +1,107 @@
+<main class="admin-page">
+  <section class="page-heading" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">Administrator workspace · Client {{ username }}</p>
+      <h1 id="page-title">{{ kind === 'positions' ? 'All positions' : 'All trades' }}</h1>
+    </div>
+    <a class="primary-button" [routerLink]="['/admin/clients', username]">← Back to dashboard</a>
+  </section>
+
+  @if (kind === 'orders') {
+    <section class="panel order-filters" aria-label="Filter trades">
+      <label for="symbol-filter">Instrument</label>
+      <input id="symbol-filter" type="text" placeholder="e.g. AAPL" [value]="symbolFilter" (input)="symbolFilter = $any($event.target).value" (keydown.enter)="loadOrders(0)">
+      <label for="side-filter">Order side</label>
+      <select id="side-filter" [value]="sideFilter" (change)="sideFilter = $any($event.target).value; loadOrders(0)">
+        <option value="ALL">All</option><option value="BUY">Buy</option><option value="SELL">Sell</option>
+      </select>
+      <label for="type-filter">Instrument type</label>
+      <select id="type-filter" [value]="typeFilter" (change)="typeFilter = $any($event.target).value; loadOrders(0)">
+        <option value="">All</option>
+        @for (type of instrumentTypes; track type) { <option [value]="type">{{ type }}</option> }
+      </select>
+      <button class="secondary-button" type="button" (click)="loadOrders(0)">Go</button>
+      <button class="secondary-button" type="button" (click)="clearFilters()">Clear</button>
+    </section>
+  }
+
+  <section class="panel" aria-labelledby="page-title">
+    @if (loading) {
+      <p class="state-message" role="status">Loading…</p>
+    } @else if (error) {
+      <div class="state-message error-state" role="alert">
+        <span>{{ error }}</span>
+        <button class="secondary-button" type="button" (click)="retry()">Retry</button>
+      </div>
+    } @else if (kind === 'positions') {
+      @if (!positions.length) {
+        <p class="state-message" role="status">This client has no positions yet.</p>
+      } @else {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Client positions table">
+          <table class="order-table">
+            <thead>
+              <tr>
+                <th scope="col">Symbol</th>
+                <th scope="col" class="numeric">Shares</th>
+                <th scope="col" class="numeric">Avg. price</th>
+                <th scope="col" class="numeric">Price</th>
+                <th scope="col" class="numeric">Market value</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (position of positions; track position.symbol) {
+                <tr>
+                  <td class="symbol-cell">{{ position.symbol }}</td>
+                  <td class="numeric">{{ formatQuantity(position.quantity) }}</td>
+                  <td class="numeric">{{ '$' + formatNumber(position.averagePrice) }}</td>
+                  <td class="numeric">{{ position.currentPrice == null ? '—' : '$' + formatNumber(position.currentPrice) }}</td>
+                  <td class="numeric">{{ position.marketValue == null ? '—' : '$' + formatNumber(position.marketValue) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else if (!pageData?.content?.length) {
+      <p class="state-message" role="status">{{ symbolFilter || typeFilter || sideFilter !== 'ALL' ? 'No trades match these filters.' : 'This client has no trades yet.' }}</p>
+    } @else {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Client trades table">
+        <table class="order-table">
+          <thead>
+            <tr>
+              <th scope="col">Order #</th>
+              <th scope="col">Submitted</th>
+              <th scope="col">Side</th>
+              <th scope="col">Order type</th>
+              <th scope="col">Symbol</th>
+              <th scope="col" class="numeric">Quantity</th>
+              <th scope="col" class="numeric">Unit price</th>
+              <th scope="col" class="numeric">Total</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (order of pageData!.content; track order.orderId) {
+              <tr>
+                <td><a [routerLink]="['/admin/orders', order.orderId]">{{ order.orderId }}</a></td>
+                <td>{{ formatDate(order.submittedAt) }}</td>
+                <td>{{ order.side }}</td>
+                <td>{{ order.orderType === 'LIMIT' ? 'Limit · $' + formatNumber(order.limitPrice) : 'Market' }}</td>
+                <td class="symbol-cell">{{ order.symbol }}</td>
+                <td class="numeric">{{ formatQuantity(order.quantity) }}</td>
+                <td class="numeric">{{ order.unitPrice == null ? '—' : '$' + formatNumber(order.unitPrice) }}</td>
+                <td class="numeric">{{ order.totalAmount == null ? '—' : '$' + formatNumber(order.totalAmount) }}</td>
+                <td><span class="status-badge" [class]="'status-badge status-' + order.status.toLowerCase()">{{ statusLabel(order) }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <nav class="pagination" aria-label="Client trades pagination">
+        <button class="secondary-button" type="button" (click)="loadOrders((pageData?.page ?? 0) - 1)" [disabled]="currentPage <= 1">Previous</button>
+        <span aria-live="polite">Page {{ currentPage }} of {{ pageCount }}</span>
+        <button class="secondary-button" type="button" (click)="loadOrders((pageData?.page ?? 0) + 1)" [disabled]="currentPage >= pageCount">Next</button>
+      </nav>
+    }
+  </section>
+</main>

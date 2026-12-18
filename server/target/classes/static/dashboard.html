@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Y’all St. - Account overview</title>
+  <style>
+    :root {
+      --bg: #f7f3ea; --card: #fffdf8; --ink: #1b2a22; --muted: #6b7568;
+      --green: #1f4a37; --green-soft: #e4ece4; --line: #e3ddcd; --pos: #2c7a4f; --neg: #b4473a;
+      --serif: Georgia, "Times New Roman", serif;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.45; }
+    h1, h2, h3, .logo { font-family: var(--serif); font-weight: 500; margin: 0; }
+    a { color: inherit; }
+    :focus-visible { outline: 3px solid #5b9a78; outline-offset: 2px; border-radius: 6px; }
+    body.locked > * { display: none; }
+    .signout { margin-left: 8px; background: none; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; color: var(--ink); cursor: pointer; }
+    .signout:hover { background: var(--green-soft); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .pos { color: var(--pos); } .neg { color: var(--neg); }
+    .muted { color: var(--muted); }
+
+    /* nav */
+    header.nav { background: var(--card); border-bottom: 1px solid var(--line); }
+    .nav-inner { max-width: 1200px; margin: 0 auto; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+    .logo { font-size: 1.5rem; color: var(--green); text-decoration: none; }
+    .logo.street-sign {
+      flex: 0 0 180px;
+      width: 180px;
+      height: 58px;
+      aspect-ratio: auto;
+      margin: 0;
+      padding: 0 28px;
+      background: var(--green);
+      border-color: var(--green);
+      border-width: 5px;
+      border-radius: 12px;
+    }
+    .logo.street-sign::before { inset: 4px; border-width: 1px; border-radius: 7px; }
+    .logo .sign-name { font-size: 1.55rem; letter-spacing: -0.06em; }
+    .logo .sign-type { margin-left: 6px; font-size: .9rem; }
+    .logo .sign-dot { width: 5px; }
+    .logo .sign-dot--left { left: 10px; }
+    .logo .sign-dot--right { right: 10px; }
+    nav ul { list-style: none; display: flex; gap: 4px; margin: 0; padding: 0; }
+    nav a { display: block; padding: 8px 12px; text-decoration: none; color: var(--muted); border-radius: 8px; }
+    nav a:hover { color: var(--ink); background: var(--green-soft); }
+    nav a[aria-current="page"] { color: var(--green); font-weight: 600; }
+    .search { flex: 1 1 220px; max-width: 380px; margin-left: auto; position: relative; }
+    .search input { width: 100%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font: inherit; }
+    .search ul { position: absolute; left: 0; right: 0; top: 110%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; list-style: none; margin: 0; padding: 4px; z-index: 5; box-shadow: 0 8px 24px rgba(27,42,34,.1); }
+    .search li { padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+    .search li[aria-selected="true"], .search li:hover { background: var(--green-soft); }
+    select { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: inherit; color: var(--ink); }
+
+    /* layout */
+    main { max-width: 1200px; margin: 0 auto; padding: 28px 20px 12px; }
+    .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 24px; }
+    .head h1 { font-size: 2.1rem; }
+    .status { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--pos); }
+    .btn { background: var(--green); color: #fff; border: 0; padding: 12px 22px; border-radius: 999px; font: inherit; font-weight: 600; cursor: pointer; }
+    .btn:hover { background: #173a2a; }
+    .btn:active { transform: translateY(1px); }
+    .grid { display: grid; gap: 20px; grid-template-columns: 1fr; }
+    @media (min-width: 1000px) {
+      .grid { grid-template-columns: 2fr 1fr; }
+      .summary { grid-column: 1 / -1; }
+    }
+    .summary { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; min-width: 0; }
+    .card h2 { font-size: 1.3rem; }
+    .label { font-size: .85rem; color: var(--muted); }
+    .big { font-family: var(--serif); font-size: 2rem; margin-top: 6px; }
+    .stack { display: flex; flex-direction: column; gap: 20px; }
+
+    /* chart */
+    .chart-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .gain { font-size: 1.1rem; font-weight: 600; margin-top: 4px; }
+    .ranges { display: flex; gap: 4px; flex-wrap: wrap; }
+    .ranges button { border: 1px solid transparent; background: none; padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .85rem; color: var(--muted); cursor: pointer; }
+    .ranges button:hover { background: var(--green-soft); }
+    .ranges button[aria-pressed="true"] { background: var(--green); color: #fff; }
+    #chart { width: 100%; height: 240px; display: block; }
+
+    /* tables / lists */
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 520px; margin-top: 12px; }
+    th, td { padding: 12px 8px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    th { font-size: .8rem; font-weight: 500; color: var(--muted); border-top: 0; }
+    td small { display: block; color: var(--muted); }
+    .list { list-style: none; margin: 12px 0 0; padding: 0; }
+    .list li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+    .list li:first-child { border-top: 0; }
+    .list .r { text-align: right; }
+    .list small { display: block; color: var(--muted); }
+    .link { display: inline-block; margin-top: 12px; color: var(--green); font-weight: 600; }
+    .toast { min-height: 1.4em; font-size: .9rem; color: var(--green); margin-top: 8px; }
+
+    footer { max-width: 1200px; margin: 0 auto; padding: 20px; border-top: 1px solid var(--line); font-size: .8rem; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+    footer nav ul { gap: 12px; }
+    footer a { padding: 0; display: inline; color: var(--muted); }
+    @media (max-width: 640px) {
+      .nav-inner { padding: 10px 14px; gap: 10px; }
+      nav { order: 3; width: 100%; overflow-x: auto; }
+      nav a { padding: 6px 10px; }
+      .search { order: 4; flex-basis: 100%; max-width: none; margin-left: 0; }
+      .head h1 { font-size: 1.7rem; }
+    }
+
+    .street-sign {
+  --sage: #556b5d;
+  --trim: #829083;
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(92vw, 880px);
+  aspect-ratio: 4 / 1;
+  margin: 2rem auto;
+  padding: 0 clamp(2.5rem, 9vw, 7rem);
+  border: clamp(7px, 1.2vw, 12px) solid var(--trim);
+  border-radius: clamp(15px, 2.5vw, 26px);
+  background:
+    repeating-linear-gradient(3deg, transparent 0 7px, rgb(255 255 255 / 2%) 8px 9px),
+    linear-gradient(135deg, #63796a, var(--sage) 48%, #405748);
+  box-shadow:
+    0 12px 24px rgb(22 34 27 / 26%),
+    inset 0 2px 3px rgb(255 255 255 / 18%),
+    inset 0 -5px 8px rgb(0 0 0 / 20%);
+  color: #fffdf5;
+  cursor: pointer;
+  font-family: Georgia, "Times New Roman", serif;
+  text-align: left;
+  transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.street-sign::before {
+  position: absolute;
+  inset: 7px;
+  border: 2px solid rgb(238 239 223 / 62%);
+  border-radius: clamp(8px, 1.5vw, 16px);
+  content: "";
+  pointer-events: none;
+}
+
+.street-sign:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0 19px 32px rgb(22 34 27 / 32%),
+    inset 0 2px 3px rgb(255 255 255 / 18%),
+    inset 0 -5px 8px rgb(0 0 0 / 20%);
+}
+
+.street-sign:focus-visible {
+  outline: 3px solid #d5bd79;
+  outline-offset: 5px;
+}
+
+.street-sign.is-lit {
+  filter: brightness(1.16);
+  box-shadow:
+    0 0 28px rgb(240 226 170 / 35%),
+    0 12px 24px rgb(22 34 27 / 26%),
+    inset 0 2px 3px rgb(255 255 255 / 22%);
+}
+
+.sign-name {
+  font-size: clamp(2.3rem, 12vw, 7rem);
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+
+.sign-type {
+  align-self: center;
+  margin: 0 0 0 clamp(0.65rem, 2vw, 1.5rem);
+  font-size: clamp(1.1rem, 4vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.sign-dot {
+  position: absolute;
+  top: 50%;
+  width: clamp(5px, 0.8vw, 8px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fffdf5;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+  transform: translateY(-50%);
+}
+
+.sign-dot--left {
+  left: clamp(16px, 3vw, 29px);
+}
+
+.sign-dot--right {
+  right: clamp(16px, 3vw, 29px);
+}
+
+@media (max-width: 420px) {
+  .street-sign {
+    padding-inline: 2.2rem;
+  }
+
+  .sign-type {
+    margin-left: 0.45rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .street-sign {
+    transition: none;
+  }
+}
+  </style>
+</head>
+<body class="locked">
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="logo street-sign" href="dashboard.html" aria-label="Y’all St. home">
+        <span class="sign-dot sign-dot--left" aria-hidden="true"></span>
+        <span class="sign-name">Y’all</span>
+        <span class="sign-type">ST.</span>
+        <span class="sign-dot sign-dot--right" aria-hidden="true"></span>
+      </a>
+      <nav aria-label="Primary">
+        <ul>
+          <li><a href="#" aria-current="page">Overview</a></li>
+          <li><a href="#">Markets</a></li>
+          <li><a href="#">Discover</a></li>
+          <li><a href="orders.html">Orders</a></li>
+        </ul>
+      </nav>
+      <div class="search" role="search">
+        <label class="sr-only" for="q">Find a symbol or company</label>
+        <input id="q" type="search" placeholder="Find a symbol or company" autocomplete="off"
+               role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+        <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
+      </div>
+      <div>
+        <label class="sr-only" for="acct">Account</label>
+        <select id="acct">
+          <option>Individual ••4821</option>
+          <option>Roth IRA ••9137</option>
+          <option>Joint ••2260</option>
+        </select>
+        <button class="signout" id="signout" type="button">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="head">
+      <div>
+        <h1>Account overview</h1>
+        <p class="status"><span class="dot" aria-hidden="true"></span> Market open · closes 4:00 PM ET</p>
+      </div>
+      <div>
+        <button class="btn" id="new-order" type="button">+ New order</button>
+        <div class="toast" role="status" aria-live="polite" id="toast"></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="summary" aria-label="Account summary">
+        <div class="card"><div class="label">Total account value</div><div class="big" id="total-value"></div></div>
+        <div class="card"><div class="label">Current positions</div><div class="big" id="positions-value"></div></div>
+        <div class="card"><div class="label">Cash balance</div><div class="big" id="cash-value"></div></div>
+      </section>
+
+      <div class="stack">
+        <section class="card" aria-labelledby="perf-h">
+          <div class="chart-top">
+            <div>
+              <h2 id="perf-h">The long view</h2>
+              <div class="gain pos" id="gain"></div>
+              <div class="label" id="range-note" aria-live="polite"></div>
+            </div>
+            <div class="ranges" role="group" aria-label="Time range"></div>
+          </div>
+          <svg id="chart" viewBox="0 0 600 240" preserveAspectRatio="none" role="img" aria-label="Portfolio value line chart"></svg>
+        </section>
+
+        <section class="card" aria-labelledby="hold-h">
+          <h2 id="hold-h">Holdings</h2>
+          <div class="scroll" tabindex="0" role="region" aria-labelledby="hold-h">
+            <table>
+              <thead><tr><th scope="col">Asset</th><th scope="col">Price</th><th scope="col">Shares</th><th scope="col">Market value</th><th scope="col">Today</th></tr></thead>
+              <tbody id="holdings"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card" aria-labelledby="watch-h">
+          <h2 id="watch-h">On your horizon</h2>
+          <ul class="list" id="watch"></ul>
+        </section>
+        <section class="card" aria-labelledby="ord-h">
+          <h2 id="ord-h">Recent orders</h2>
+          <ul class="list" id="orders"></ul>
+          <a class="link" href="orders.html">View all orders</a>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span>Investing involves risk, including loss of principal. Sample data for demonstration only. © 2026 Y’all St.</span>
+    <nav aria-label="Footer"><ul>
+      <li><a href="#">Disclosures</a></li><li><a href="#">Privacy</a></li><li><a href="#">Support</a></li>
+    </ul></nav>
+  </footer>
+
+  <script>
+    // Page content stays hidden until the JWT is verified by the server; otherwise redirect to sign-in.
+    (async () => {
+      const token = sessionStorage.getItem('token');
+      const deny = () => { sessionStorage.clear(); location.replace('index.html'); };
+      if (!token) return deny();
+      try {
+        const res = await fetch('/yall/users/me', { headers: { Authorization: 'Bearer ' + token } });
+        if (!res.ok) return deny();
+      } catch { return deny(); }
+      document.body.classList.remove('locked');
+    })();
+    document.getElementById('signout').onclick = async () => {
+      const token = sessionStorage.getItem('token');
+      try { await fetch('/yall/users/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }); } catch {}
+      sessionStorage.clear();
+      location.replace('index.html');
+    };
+
+    const money = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    const pct = n => (n >= 0 ? '+' : '') + n.toFixed(2) + '%';
+    const cls = n => n >= 0 ? 'pos' : 'neg';
+
+    const names = {
+      VTI: 'Vanguard Total Stock Market ETF', AAPL: 'Apple Inc.', MSFT: 'Microsoft Corp.', NVDA: 'NVIDIA Corp.',
+      GOOGL: 'Alphabet Inc.', SPY: 'SPDR S&P 500 ETF', QQQ: 'Invesco QQQ Trust', TSLA: 'Tesla Inc.', AMZN: 'Amazon.com Inc.'
+    };
+    const nameOf = s => names[s] || '';
+    const dash = '\u2014';
+    const fmtDate = s => new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const ranges = document.querySelector('.ranges');
+    const rangeDays = { '1D': 1, '1W': 7, '1M': 30, '3M': 90, '1Y': 365, '5Y': 1825, '10Y': 3650, 'ALL': Infinity };
+    let holdings = [], watch = [], history = [], currentRange = '1M';
+
+    async function load() {
+      let r;
+      try { r = await fetch('/yall/home', { headers: { Authorization: 'Bearer ' + sessionStorage.getItem('token') } }); }
+      catch { return toast('Could not reach the server.'); }
+      if (r.status === 401) { sessionStorage.clear(); return location.replace('index.html'); }
+      if (!r.ok) return toast('Could not load account data (' + r.status + ').');
+      const h = await r.json();
+      const val = v => v == null ? dash : money(Number(v));
+      document.getElementById('total-value').textContent = val(h.currentTotalAccountValue);
+      document.getElementById('positions-value').textContent = val(h.equityValue);
+      document.getElementById('cash-value').textContent = val(h.cashBalance);
+      holdings = h.currentPositions.map(p => ({ sym: p.symbol, price: p.currentPrice, shares: Number(p.quantity), value: p.marketValue, chg: p.dailyChangePercent }));
+      watch = h.watchlist.map(w => ({ sym: w.symbol, price: w.currentPrice, chg: w.dailyChangePercent }));
+      history = h.accountValueHistory.map(p => ({ t: new Date(p.recordedAt).getTime(), v: Number(p.totalAccountValue) }));
+      const chgCell = c => c == null ? dash : `<span class="${cls(c)}">${pct(Number(c))}</span>`;
+      document.getElementById('holdings').innerHTML = holdings.map(p =>
+        `<tr><td>${p.sym}<small>${nameOf(p.sym)}</small></td><td>${val(p.price)}</td><td>${p.shares}</td>
+         <td>${val(p.value)}</td><td>${chgCell(p.chg)}</td></tr>`).join('') ||
+        '<tr><td colspan="5" class="muted">No positions yet.</td></tr>';
+      document.getElementById('watch').innerHTML = watch.map(w =>
+        `<li><span>${w.sym}<small>${nameOf(w.sym)}</small></span><span class="r">${val(w.price)}<small>${chgCell(w.chg)}</small></span></li>`).join('') ||
+        '<li class="muted">Your watchlist is empty.</li>';
+      document.getElementById('orders').innerHTML = h.recentTrades.slice(0, 5).map(o =>
+        `<li><span>${o.side === 'BUY' ? 'Buy' : 'Sell'} ${o.symbol}<small>${fmtDate(o.executedAt)} · ${Number(o.quantity)} shares</small></span><span class="r">${val(o.totalValue)}</span></li>`).join('') ||
+        '<li class="muted">No orders yet.</li>';
+      draw(currentRange);
+    }
+
+    // chart
+    const svg = document.getElementById('chart');
+    function draw(key) {
+      currentRange = key;
+      const latest = history[history.length - 1];
+      if (!latest) { svg.innerHTML = ''; document.getElementById('gain').textContent = dash; return; }
+      const cutoff = latest.t - rangeDays[key] * 86400000;
+      const inRange = history.filter(p => p.t >= cutoff);
+      const sel = inRange.length > 1 ? inRange : history.slice(-2);
+      const short = key !== 'ALL' && latest.t - history[0].t < rangeDays[key] * 86400000;
+      document.getElementById('range-note').textContent = short
+        ? `Only ${Math.round((latest.t - sel[0].t) / 86400000)} days of history available; showing since ${fmtDate(sel[0].t)}.`
+        : '';
+      const pts = sel.map(p => p.v), W = 600, H = 240, pad = 16;
+      const min = Math.min(...pts), max = Math.max(...pts);
+      const xy = pts.map((v, i) => [i / (pts.length - 1) * W, H - pad - (v - min) / (max - min || 1) * (H - 2 * pad)]);
+      const line = xy.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+      svg.innerHTML =
+        `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f4a37" stop-opacity=".18"/><stop offset="1" stop-color="#1f4a37" stop-opacity="0"/></linearGradient></defs>
+         ${[0.25, 0.5, 0.75].map(f => `<line x1="0" x2="${W}" y1="${H * f}" y2="${H * f}" stroke="#e3ddcd" stroke-dasharray="3 5"/>`).join('')}
+         <path d="${line} L${W} ${H} L0 ${H} Z" fill="url(#g)"/>
+         <path d="${line}" fill="none" stroke="#1f4a37" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+      const gain = pts[pts.length - 1] - pts[0], p = gain / pts[0] * 100, sign = gain >= 0 ? '+' : '-';
+      const g = document.getElementById('gain');
+      g.textContent = `${sign}${money(Math.abs(gain))} (${Math.abs(p).toFixed(1)}%)`;
+      g.className = 'gain ' + cls(gain);
+      svg.setAttribute('aria-label', `Portfolio value line chart, ${key}, ${gain >= 0 ? 'up' : 'down'} ${money(Math.abs(gain))}`);
+    }
+    Object.keys(rangeDays).forEach(k => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = k; b.setAttribute('aria-pressed', k === '1M');
+      b.onclick = () => {
+        ranges.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+        draw(k);
+      };
+      ranges.appendChild(b);
+    });
+    load();
+
+    // search
+    const q = document.getElementById('q'), res = document.getElementById('results');
+    const extras = [{ sym: 'META', name: 'Meta Platforms' }, { sym: 'BND', name: 'Vanguard Total Bond Market ETF' }];
+    const universe = () => [...new Set([...holdings, ...watch].map(x => x.sym))].map(s => ({ sym: s, name: nameOf(s) })).concat(extras);
+    let active = -1;
+    const items = () => [...res.querySelectorAll('li')];
+    function pick(li) { q.value = li.dataset.sym; close(); toast('Opening ' + li.dataset.sym + ' (demo)'); }
+    function close() { res.hidden = true; q.setAttribute('aria-expanded', 'false'); active = -1; }
+    function mark() { items().forEach((li, i) => li.setAttribute('aria-selected', i === active)); }
+    q.addEventListener('input', () => {
+      const t = q.value.trim().toLowerCase();
+      if (!t) return close();
+      const m = universe().filter(u => u.sym.toLowerCase().includes(t) || u.name.toLowerCase().includes(t)).slice(0, 6);
+      res.innerHTML = m.length
+        ? m.map((u, i) => `<li role="option" id="opt${i}" data-sym="${u.sym}" aria-selected="false"><b>${u.sym}</b><span class="muted">${u.name}</span></li>`).join('')
+        : '<li role="option" aria-selected="false" class="muted">No matches</li>';
+      res.hidden = false; q.setAttribute('aria-expanded', 'true'); active = -1;
+    });
+    q.addEventListener('keydown', e => {
+      const n = items().length;
+      if (e.key === 'ArrowDown' && n) { e.preventDefault(); active = (active + 1) % n; mark(); }
+      else if (e.key === 'ArrowUp' && n) { e.preventDefault(); active = (active - 1 + n) % n; mark(); }
+      else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); pick(items()[active]); }
+      else if (e.key === 'Escape') close();
+    });
+    res.addEventListener('mousedown', e => { const li = e.target.closest('li[data-sym]'); if (li) pick(li); });
+    q.addEventListener('blur', close);
+
+    // misc interactions
+    let t;
+    function toast(m) { const el = document.getElementById('toast'); el.textContent = m; clearTimeout(t); t = setTimeout(() => el.textContent = '', 3000); }
+    document.getElementById('new-order').onclick = () => { location.href = 'orders.html'; };
+    document.getElementById('acct').onchange = e => toast('Switched to ' + e.target.value);
+    document.querySelectorAll(".street-sign").forEach((sign) => {
+  sign.addEventListener("click", () => {
+    const isLit = sign.classList.toggle("is-lit");
+    sign.setAttribute("aria-pressed", String(isLit));
+    sign.setAttribute(
+      "aria-label",
+      isLit ? "Turn sign highlight off" : "Turn sign highlight on"
+    );
+  });
+});
+  </script>
+</body>
+</html>

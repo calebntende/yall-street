@@ -1,0 +1,21 @@
+{
+  "formatVersion" : 1,
+  "riskAvailable" : true,
+  "anomalyAvailable" : true,
+  "riskModelVersion" : "portfolio-risk-v1",
+  "anomalyModelVersion" : "anomaly-v1",
+  "trainedAt" : "2026-12-07T19:45:56.932273113Z",
+  "seed" : 20261207,
+  "riskArchitecture" : [ 10, 16, 8, 4 ],
+  "anomalyArchitecture" : [ 6, 4, 2, 4, 6 ],
+  "trainSize" : 4198,
+  "validationSize" : 898,
+  "testSize" : 904,
+  "testAccuracy" : 0.9546460176991151,
+  "baselineAccuracy" : 0.5,
+  "confusionMatrix" : [ [ 27, 3, 0, 0 ], [ 2, 296, 7, 0 ], [ 0, 3, 449, 0 ], [ 0, 0, 26, 91 ] ],
+  "riskFeatureNames" : [ "annualizedVolatility", "maximumDrawdown", "largestHoldingWeight", "largestSectorWeight", "averagePairwiseCorrelation", "hhiConcentration", "cashAllocation", "recentPortfolioReturn", "tradesPer30Days", "unusualMarketActivityScore" ],
+  "anomalyFeatureNames" : [ "recentPriceReturn", "tradingVolumeRatio", "historicalVolatility", "portfolioValueChange", "recentTradingFrequency", "concentrationChange" ],
+  "trainingDataDisclosure" : "Educational synthetic labels come from a weighted-score formula over volatility, drawdown, concentration, correlation, low cash, downside, trading activity, and nonlinear interactions mapped to four risk bands; they are not verified financial outcomes.",
+  "limitations" : "Synthetic training data and a heuristic label rule are not calibrated to market outcomes, do not capture all portfolio context, and are not financial advice. Validate independently before any use."
+}

@@ -1,0 +1,4 @@
+{
+  "sha": "6f2ac30a515381ee02ff1a43d3164ca26bc45c54",
+  "taskDefinition": "arn:aws:ecs:us-east-1:003089284842:task-definition/yall-street-api:6"
+}

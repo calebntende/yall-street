@@ -1,0 +1,13 @@
+<ul class="segment-bars" [attr.aria-label]="label">
+  @for (segment of segments; track segment.label) {
+    <li [attr.aria-label]="segment.label + ': ' + title(segment)">
+      <span class="segment-name">{{ segment.label }}</span>
+      <span class="segment-track" aria-hidden="true">
+        @if (segment.count) {
+          <span class="segment-fill" [style.width.%]="width(segment)" [attr.data-tip]="title(segment)" tabindex="0"></span>
+        }
+      </span>
+      <span class="segment-value"><strong>{{ segment.count }}</strong><small>{{ segment.sharePercent }}%</small></span>
+    </li>
+  }
+</ul>

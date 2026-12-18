@@ -1,0 +1,136 @@
+<main class="portfolio-page" (touchstart)="onPageTouchStart($event)" (touchend)="onPageTouchEnd($event)">
+  @if (loading) {
+    <div class="notice" role="status">Loading your portfolio…</div>
+  } @else if (error) {
+    <div class="notice error-notice" role="alert"><span>{{ error }}</span><button type="button" class="text-button" (click)="loadPortfolio()">Try again</button></div>
+  } @else {
+    <header class="portfolio-heading">
+      <div><h1>Portfolio</h1><p>{{ dateLabel }}</p></div>
+      <div class="heading-actions">
+        @if (editMode) { <button class="edit-toggle" type="button" (click)="toggleEdit()">Done</button> }
+        <div class="menu-wrap">
+          <button class="round-action" type="button" aria-label="Portfolio options" [attr.aria-expanded]="menuOpen" (click)="menuOpen = !menuOpen">•••</button>
+          @if (menuOpen) {
+            <div class="action-menu" role="menu">
+              <button type="button" role="menuitem" (click)="toggleEdit()">{{ editMode ? 'Done editing' : 'Edit' }}</button>
+              <button type="button" role="menuitem" (click)="sortAlphabetically()">Sort by symbol</button>
+              <button type="button" role="menuitem" (click)="compactView = !compactView; menuOpen = false">{{ compactView ? 'Comfortable view' : 'Compact view' }}</button>
+            </div>
+          }
+        </div>
+        <button class="round-action search-action" type="button" aria-label="Search holdings" [attr.aria-expanded]="searchOpen" (click)="toggleSearch()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4"/><path d="m15.5 15.5 5 5"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="selector-wrap">
+      <button class="portfolio-selector" type="button" aria-haspopup="true" [attr.aria-expanded]="selectorOpen" (click)="selectorOpen = !selectorOpen">My Holdings <span aria-hidden="true">⌄</span></button>
+      @if (selectorOpen) {
+        <div class="selector-menu"><button type="button" (click)="selectorOpen = false">My Holdings <span>Individual account</span></button></div>
+      }
+    </div>
+
+    <section class="portfolio-summary" aria-label="Portfolio summary">
+      <div><span>Total portfolio value</span><strong><app-rolling-price [value]="totalValue" /></strong></div>
+      <div><span>Today</span><strong [class.positive-text]="todayChange != null && todayChange > 0" [class.negative-text]="todayChange != null && todayChange < 0">{{ signedMoney(todayChange) }}</strong></div>
+      <div class="summary-basis"><span>Cost basis</span><strong>{{ money(costBasis) }}</strong></div>
+    </section>
+
+    @if (searchOpen) {
+      <div class="search-field"><label for="portfolio-search">Search symbols or companies</label><input id="portfolio-search" type="search" autofocus [ngModel]="searchTerm" (ngModelChange)="onSearchTermChange($event)" (keydown)="onSearchKeydown($event)" placeholder="Search holdings"></div>
+    }
+
+    <div class="portfolio-layout" [class.compact-view]="compactView">
+      <section class="holdings-pane" aria-labelledby="holdings-heading">
+        <div class="list-heading"><h2 id="holdings-heading">Holdings</h2><button class="mode-hint" type="button" (click)="toggleValueMode($event)" aria-label="Change the holding pill display">{{ valueMode === 'change' ? '$ change' : valueMode === 'percent' ? '% change' : 'Market value' }} <span aria-hidden="true">↻</span></button></div>
+        <div class="holdings-list" [class.editing]="editMode" role="list" aria-label="Portfolio holdings">
+          @for (position of displayedPositions; track trackBySymbol($index, position)) {
+            <article class="holding-item" role="listitem" [class.selected]="selectedSymbol === position.symbol" [class.dragging-enabled]="editMode"
+              [attr.draggable]="editMode" (dragstart)="onDragStart($event, position.symbol)" (dragover)="onDragOver($event)" (drop)="onDrop($event, position.symbol)"
+              (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event, position.symbol)">
+              <div class="holding-row">
+                <button class="holding-select" type="button" [attr.aria-label]="'Show details for ' + position.symbol + ', ' + position.companyName" [attr.aria-pressed]="selectedSymbol === position.symbol" (click)="selectHolding(position)" (keydown)="onHoldingKeydown($event, position)">
+                  <span class="identity"><strong>{{ position.symbol }}</strong><span>{{ position.companyName }}</span></span>
+                  <svg class="sparkline" [class]="'sparkline ' + changeTone(position)" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" [attr.aria-label]="position.symbol + ' intraday price movement'">
+                    <defs><linearGradient class="spark-gradient" [attr.id]="'spark-fill-' + position.symbol" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-opacity=".2"/><stop offset="100%" stop-opacity="0"/></linearGradient></defs>
+                    <line class="spark-reference" x1="0" x2="100" [attr.y1]="sparkReferenceY(position)" [attr.y2]="sparkReferenceY(position)"/>
+                    <path class="spark-area" [attr.fill]="'url(#spark-fill-' + position.symbol + ')'" [attr.d]="sparkFillPath(position)"/>
+                    <path class="spark-line" [class]="'spark-line ' + changeTone(position)" [attr.d]="sparklinePath(position)"/>
+                  </svg>
+                </button>
+                <div class="row-quote">
+                  <strong class="row-price" appPriceFlash [priceFlashValue]="position.detail?.price ?? null" [priceFlashReset]="priceFlashResetVersion"><app-rolling-price [value]="position.detail?.price ?? null" format="number" [resetAnimation]="priceFlashResetVersion" /></strong>
+                  <button class="change-pill" [class]="'change-pill ' + changeTone(position)" [attr.aria-label]="changeAriaLabel(position)" (click)="toggleValueMode($event)">{{ changeLabel(position) }}</button>
+                </div>
+              </div>
+              @if (editMode) {
+                <div class="row-edit-controls" aria-label="Reorder or hide holding">
+                  <button type="button" [attr.aria-label]="'Move ' + position.symbol + ' up'" (click)="moveHolding(position.symbol, -1)">↑</button>
+                  <button type="button" [attr.aria-label]="'Move ' + position.symbol + ' down'" (click)="moveHolding(position.symbol, 1)">↓</button>
+                  <button type="button" class="hide-holding" [attr.aria-label]="'Hide ' + position.symbol + ' from this view'" (click)="hideHolding(position.symbol)">Hide</button>
+                  <span>Drag to reorder · swipe left to hide</span>
+                </div>
+              }
+            </article>
+          } @empty {
+            <p class="empty-list">{{ searchTerm ? 'No holdings match your search.' : 'No positions yet. Your holdings will appear here after they are added to your account.' }}</p>
+          }
+        </div>
+        @if (canPaginatePositions) {
+          <nav class="positions-pagination" aria-label="Position pages">
+            <button class="round-action" type="button" aria-label="Previous positions" [disabled]="positionsPage === 0" (click)="changePositionsPage(-1)">←</button>
+            <span aria-live="polite">{{ positionRangeLabel }}</span>
+            <button class="round-action" type="button" aria-label="Next positions" [disabled]="positionsPage >= positionPageCount - 1" (click)="changePositionsPage(1)">→</button>
+          </nav>
+        }
+        <p class="data-note">Prices and company details are provided by your connected market data service.</p>
+      </section>
+
+      <section class="detail-pane" aria-label="Selected holding details">
+        @if (selected; as holding) {
+          <div class="detail-heading">
+            <div><p class="detail-company">{{ holding.companyName }}</p><h2>{{ holding.symbol }}</h2></div>
+            <div class="detail-price">
+              <strong appPriceFlash [priceFlashValue]="holding.detail?.price ?? null" [priceFlashReset]="priceFlashResetVersion"><app-rolling-price [value]="holding.detail?.price ?? null" [resetAnimation]="priceFlashResetVersion" /></strong>
+              @if (chartSelection; as sel) { <span [class]="sel.tone">{{ signedMoney(sel.change) }} ({{ sel.percent > 0 ? '+' : '' }}{{ sel.percent | number:'1.2-2' }}%) · {{ sel.label }}</span> }
+              @else if (holding.detail) { <span [class]="selectedTone">{{ signedMoney(holding.detail.change) }} ({{ holding.detail.changePercent == null ? '—' : (holding.detail.changePercent | number:'1.2-2') + '%' }}) today</span> }
+            </div>
+          </div>
+          <div class="detail-chart">
+            <app-stock-price-chart [symbol]="holding.symbol" [points]="history" [livePoint]="selectedLivePoint" [range]="range"
+              [previousClose]="holding.detail?.previousClose ?? null" [sessionOpen]="holding.detail?.sessionOpen ?? ''"
+              [sessionClose]="holding.detail?.sessionClose ?? ''" [loading]="historyLoading" [error]="historyError"
+              [ranges]="detailRanges" (rangeChange)="onRangeChange($event)" (selectionChange)="chartSelection = $event" />
+          </div>
+          <section class="position-stats" aria-labelledby="position-heading">
+            <h3 id="position-heading">Your position</h3>
+            <dl>
+              <div><dt>Shares</dt><dd>{{ holding.quantity | number:'1.0-4' }}</dd></div>
+              <div><dt>Average cost</dt><dd>{{ money(holding.averagePrice) }}</dd></div>
+              <div><dt>Market value</dt><dd>{{ holding.detail ? money(holding.detail.price * holding.quantity) : '—' }}</dd></div>
+              <div><dt>Total return</dt><dd [class.positive-text]="(holding.detail?.price ?? holding.averagePrice) > holding.averagePrice" [class.negative-text]="(holding.detail?.price ?? holding.averagePrice) < holding.averagePrice">{{ holding.detail ? signedMoney((holding.detail.price - holding.averagePrice) * holding.quantity) : '—' }}</dd></div>
+              <div><dt>Today's return</dt><dd [class.positive-text]="(holding.detail?.change ?? 0) > 0" [class.negative-text]="(holding.detail?.change ?? 0) < 0">{{ holding.detail ? signedMoney(holding.detail.change * holding.quantity) : '—' }}</dd></div>
+            </dl>
+          </section>
+          <section class="position-stats market-stats" aria-labelledby="statistics-heading">
+            <h3 id="statistics-heading">Key statistics</h3>
+            <dl>
+              <div><dt>Open</dt><dd>{{ money(holding.detail?.open) }}</dd></div>
+              <div><dt>High</dt><dd>{{ money(holding.detail?.dayHigh) }}</dd></div>
+              <div><dt>Low</dt><dd>{{ money(holding.detail?.dayLow) }}</dd></div>
+              <div><dt>Volume</dt><dd>{{ holding.detail?.volume == null ? 'Unavailable' : (holding.detail?.volume | number:'1.0-0') }}</dd></div>
+              <div><dt>P/E</dt><dd>{{ holding.detail?.peRatio == null ? 'Unavailable' : (holding.detail?.peRatio | number:'1.2-2') }}</dd></div>
+              <div><dt>Market cap</dt><dd>{{ compactMoney(holding.detail?.marketCap ?? null) }}</dd></div>
+              <div class="wide-stat"><dt>52-week range</dt><dd>{{ weekRange(holding) }}</dd></div>
+            </dl>
+          </section>
+        } @else {
+          <div class="detail-empty"><h2>Choose a holding</h2><p>Select a position to see its chart, statistics and returns.</p></div>
+        }
+      </section>
+    </div>
+  }
+</main>
+
+<footer class="site-footer"><span>Investing involves risk, including loss of principal.</span><span>© 2026 Y’all St.</span></footer>

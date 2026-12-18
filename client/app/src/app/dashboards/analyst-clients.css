@@ -1,0 +1,12 @@
+.summary-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.segment-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 20px; margin-bottom: 20px; }
+.segment-grid .chart-subtitle { margin: 6px 0 18px; }
+.trend-panel .eyebrow { margin-bottom: 5px; }
+.footnote { margin: 14px 2px 0; }
+@media (max-width: 1000px) {
+  .summary-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .segment-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 580px) {
+  .summary-grid.four { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,127 @@
+<section class="panel chart-panel" aria-labelledby="chart-heading">
+  <p class="eyebrow">Live chart</p>
+  <h2 id="chart-heading" class="sr-only">Stock chart</h2>
+
+  @switch (status()) {
+    @case ('idle') {
+      <p class="placeholder">Enter a ticker to see its chart.</p>
+    }
+    @case ('loading') {
+      <div class="skeleton" role="status" aria-label="Loading chart">
+        <span class="sk sk-title"></span><span class="sk sk-price"></span><span class="sk sk-chart"></span>
+      </div>
+    }
+    @case ('notFound') {
+      <p class="placeholder inline-error" role="alert">Ticker not found</p>
+    }
+    @case ('error') {
+      <div class="inline-error" role="alert">
+        <p>We couldn’t load the chart. Please try again.</p>
+        <button type="button" class="retry" (click)="retry()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (detail(); as d) {
+        <header class="quote-head">
+          <h3>{{ d.companyName }}</h3>
+          <p class="exchange">{{ d.symbol }}{{ d.exchange ? ':' + d.exchange : '' }}</p>
+        </header>
+        <div class="price-row" aria-live="polite" aria-atomic="true">
+          <span class="price">{{ money(d.price) }}</span>
+          @if (selectionView(); as sel) {
+            <span class="change" [class.up]="sel.tone === 'positive'" [class.down]="sel.tone === 'negative'">
+              {{ sel.tone === 'positive' ? '▲' : sel.tone === 'negative' ? '▼' : '–' }} {{ sel.changeText }} ({{ sel.percentText }})
+              <span class="sr-only">in selected range</span>
+            </span>
+          } @else {
+            <span class="change" [class.up]="up()" [class.down]="!up()">
+              {{ up() ? '▲' : '▼' }} {{ signed(d.change) }}
+              @if (d.changePercent !== null) { ({{ d.changePercent >= 0 ? '+' : '' }}{{ d.changePercent.toFixed(2) }}%) }
+              <span class="sr-only">today</span>
+            </span>
+          }
+        </div>
+        <p class="status-line">{{ statusLine(d) }}@if (!d.marketOpen) { · After hours price not shown }</p>
+
+        <div class="chart-wrap" [class.up]="up()" [class.down]="!up()" [class.has-selection]="selected() !== null"
+          (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)" (pointerup)="onPointerUp($event)"
+          (pointercancel)="onPointerCancel($event)" (pointerleave)="clearHover()">
+          @if (visiblePoints().length > 1) {
+            <svg [attr.viewBox]="'0 0 ' + width + ' ' + height" preserveAspectRatio="none" role="img" tabindex="0"
+              [attr.aria-label]="summary() + ' Hold Shift with the left and right arrow keys to select a range.'"
+              (keydown)="onChartKeydown($event)" (blur)="clearHover()">
+              @if (selectionView(); as sel) {
+                <clipPath id="tcp-selection" clipPathUnits="userSpaceOnUse">
+                  <rect [attr.x]="sel.start.x" y="0" [attr.width]="sel.end.x - sel.start.x" [attr.height]="height"/>
+                </clipPath>
+                <path class="area dimmed" [attr.d]="areaPath()" />
+              } @else {
+                <path class="area" [attr.d]="areaPath()" />
+              }
+              @if (referenceY() !== null) {
+                <line class="ref" x1="0" [attr.x2]="width" [attr.y1]="referenceY()" [attr.y2]="referenceY()" />
+              }
+              @if (selectionView(); as sel) {
+                <path class="line dimmed" [attr.d]="linePath()" />
+                <path class="line selected-line" [class.sel-up]="sel.tone === 'positive'" [class.sel-down]="sel.tone === 'negative'"
+                  [attr.d]="linePath()" clip-path="url(#tcp-selection)" />
+              } @else {
+                <path class="line" [attr.d]="linePath()" />
+              }
+              @if (hover(); as h) {
+                <line class="cursor" [attr.x1]="h.coord.x" [attr.x2]="h.coord.x" y1="0" [attr.y2]="height" />
+              }
+            </svg>
+            @if (lastPoint(); as last) {
+              @if (!selectionView()) {
+                <span class="dot" [style.left.%]="last.x / width * 100" [style.top.%]="last.y / height * 100"></span>
+              }
+            }
+            @if (selectionView(); as sel) {
+              <div class="sel-layer" [class.sel-up]="sel.tone === 'positive'" [class.sel-down]="sel.tone === 'negative'">
+                @for (handle of [{ key: 'start', point: sel.start, value: sel.startValue, name: 'Selection start', iso: sel.startIso }, { key: 'end', point: sel.end, value: sel.endValue, name: 'Selection end', iso: sel.endIso }]; track handle.key) {
+                  <button type="button" class="sel-handle" role="slider" [attr.aria-label]="handle.name"
+                    [style.left.%]="handle.point.x / width * 100"
+                    [attr.aria-valuemin]="0" [attr.aria-valuemax]="visiblePoints().length - 1"
+                    [attr.aria-valuenow]="handle.key === 'start' ? selected()!.start : selected()!.end"
+                    [attr.aria-valuetext]="money(handle.value) + ', ' + formatTime(handle.iso, true)"
+                    (pointerdown)="onHandleDown($event, $any(handle.key))" (keydown)="onHandleKeydown($event, $any(handle.key))">
+                  </button>
+                  <span class="sel-dot" [style.left.%]="handle.point.x / width * 100" [style.top.%]="handle.point.y / height * 100"></span>
+                  <span class="sel-value" [class.edge-left]="handle.point.x / width < .12" [class.edge-right]="handle.point.x / width > .88"
+                    [style.left.%]="handle.point.x / width * 100" [style.top.%]="handle.point.y / height * 100">{{ money(handle.value) }}</span>
+                }
+              </div>
+            }
+            @if (hover(); as h) {
+              <div class="tooltip" [style.left.%]="h.coord.x / width * 100">
+                <strong>{{ money(h.point.value) }}</strong><span>{{ formatTime(h.point.timestamp) }}</span>
+              </div>
+            }
+            @if (range() === '1D' && reference() !== null) {
+              <span class="ref-label">Prev. close {{ money(reference()!) }}</span>
+            }
+          } @else {
+            <p class="placeholder">No historical data available for this period.</p>
+          }
+        </div>
+        @if (selectionView(); as sel) {
+          <div class="selection-summary" role="status" [class.sel-up]="sel.tone === 'positive'" [class.sel-down]="sel.tone === 'negative'">
+            <span>{{ formatTime(sel.startIso, true) }} – {{ formatTime(sel.endIso, true) }}</span>
+            <strong>{{ sel.changeText }} ({{ sel.percentText }})</strong>
+            <button type="button" class="selection-reset" (click)="resetSelection()" aria-label="Reset selected range">Reset</button>
+          </div>
+        }
+        <p class="sr-only">{{ summary() }}</p>
+
+        <div class="range-tabs" role="tablist" aria-label="Chart range" (keydown)="onTabKey($event)">
+          @for (r of ranges; track r) {
+            <button type="button" role="tab" [attr.aria-selected]="r === range()" [attr.tabindex]="r === range() ? 0 : -1"
+              [class.active]="r === range()" (click)="selectRange(r)">{{ r }}</button>
+          }
+        </div>
+
+      }
+    }
+  }
+</section>

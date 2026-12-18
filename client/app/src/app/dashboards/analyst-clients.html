@@ -1,0 +1,72 @@
+<main id="overview" class="dashboard">
+  <section class="page-heading" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">Client insights</p>
+      <h1 id="page-title">Clients and accounts</h1>
+      <p class="market-status">Account size, engagement and trading activity across the client base. <a class="back-link" routerLink="/analyst">← Analyst overview</a></p>
+    </div>
+    <div class="activity-range" role="group" aria-label="Time frame">
+      @for (option of rangeOptions; track option.days) {
+        <button type="button" [class.active]="days() === option.days" [attr.aria-pressed]="days() === option.days" [attr.aria-label]="option.name" (click)="selectRange(option.days)">{{ option.label }}</button>
+      }
+    </div>
+  </section>
+
+  @if (error()) {
+    <section class="panel"><div class="chart-placeholder" role="alert">
+      <p>Client insights could not be loaded.</p>
+      <button class="retry-button" type="button" (click)="retry()">Try again</button>
+    </div></section>
+  } @else if (loading() && !segments()) {
+    <section class="panel"><div class="chart-placeholder" role="status"><p>Loading client insights…</p></div></section>
+  } @else if (segments(); as data) {
+    <section class="summary-grid four" aria-label="Client overview">
+      <article class="summary-card"><p>Client accounts</p><strong>{{ data.totalAccounts }}</strong><span>All accounts with a trading profile</span></article>
+      <article class="summary-card"><p>Active traders</p><strong>{{ data.activeTraders }}</strong><span>{{ activeShare() }}% placed an order, {{ selectedRange().name.toLowerCase() }}</span></article>
+      <article class="summary-card"><p>Completed orders</p><strong>{{ data.totalOrders }}</strong><span>{{ selectedRange().name }}</span></article>
+      <article class="summary-card"><p>Orders per active trader</p><strong>{{ data.averageOrdersPerTrader }}</strong><span>Average, {{ selectedRange().name.toLowerCase() }}</span></article>
+    </section>
+
+    <div class="segment-grid">
+      <section class="panel" aria-labelledby="size-heading">
+        <p class="eyebrow">Account size</p>
+        <h2 id="size-heading">Accounts by value</h2>
+        <p class="chart-subtitle">Latest recorded account value</p>
+        <app-segment-bars [segments]="data.accountSize.bands" label="Accounts by size band" />
+        @if (data.accountSize.unavailable) {
+          <p class="chart-note">{{ data.accountSize.unavailable }} {{ data.accountSize.unavailable === 1 ? 'account has' : 'accounts have' }} no value snapshot yet and {{ data.accountSize.unavailable === 1 ? 'is' : 'are' }} not counted in the bands.</p>
+        }
+        @if (data.accountSize.proposedBands) {
+          <p class="chart-note">Size bands are proposed thresholds and can change once the business confirms them.</p>
+        }
+      </section>
+
+      <section class="panel" aria-labelledby="engagement-heading">
+        <p class="eyebrow">Active status</p>
+        <h2 id="engagement-heading">Sign-in activity</h2>
+        <p class="chart-subtitle">Last sign-in within 30 days counts as active</p>
+        <app-segment-bars [segments]="data.engagement" label="Accounts by sign-in activity" />
+      </section>
+
+      <section class="panel" aria-labelledby="trading-heading">
+        <p class="eyebrow">Trading activity</p>
+        <h2 id="trading-heading">Orders per account</h2>
+        <p class="chart-subtitle">Completed orders, {{ selectedRange().name.toLowerCase() }}</p>
+        <app-segment-bars [segments]="data.tradingActivity" label="Accounts by completed orders" />
+      </section>
+    </div>
+
+    <section class="panel trend-panel" aria-labelledby="trend-heading">
+      <p class="eyebrow">Over time</p>
+      <h2 id="trend-heading">Orders and active traders</h2>
+      @if (days() === 1) {
+        <p class="chart-note">Pick 1W or longer to see activity over time.</p>
+      } @else if (trend(); as trendData) {
+        <app-instrument-activity-chart [response]="trendData" [days]="days()" subject="orders and active traders" />
+      } @else {
+        <div class="chart-placeholder" role="status"><span class="placeholder-icon" aria-hidden="true">⌁</span><p>No completed orders in this period</p></div>
+      }
+    </section>
+    <p class="chart-note footnote">Figures cover every account holder and are aggregated; individual clients are not shown. Counts come from completed orders only.</p>
+  }
+</main>

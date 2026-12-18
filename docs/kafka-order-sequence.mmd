@@ -1,0 +1,38 @@
+sequenceDiagram
+  autonumber
+  participant C as Client
+  participant API as OrderService (DB transaction)
+  participant DB as PostgreSQL
+  participant R as OutboxRelay
+  participant K as Kafka
+  participant N as OrderNotificationConsumer
+  participant A as AuditConsumer
+
+  C->>API: POST /yall/orders/buy (Idempotency-Key: k1)
+  API->>DB: lock account row
+  API->>DB: SELECT order by (user, client_order_id)
+  alt key already used
+    API-->>C: stored outcome, header Idempotent-Replayed: true
+  else first time
+    API->>DB: update cash and position
+    API->>DB: INSERT order_history, trade_history
+    API->>DB: INSERT outbox_events (ORDER_PLACED, ORDER_FILLED)
+    DB-->>API: COMMIT (all or nothing)
+    API-->>C: 201 EXECUTED
+  end
+
+  loop every 500 ms
+    R->>DB: SELECT unsent FOR UPDATE SKIP LOCKED
+    R->>K: send orders.placed / orders.filled (key = userId)
+    K-->>R: ack (acks=all)
+    R->>DB: UPDATE sent_at
+  end
+
+  K->>N: orders.filled
+  N->>DB: INSERT processed_events (dedupe, same tx)
+  N-->>C: STOMP /user/queue/orders and /user/queue/positions
+  K->>A: orders.placed, orders.filled
+  A->>DB: INSERT audit_log ON CONFLICT DO NOTHING
+
+  Note over R,K: Kafka down: orders still succeed, rows wait in the outbox and are sent after recovery
+  Note over N,K: Bad message: retried or not, then orders.filled.DLT, partition keeps moving

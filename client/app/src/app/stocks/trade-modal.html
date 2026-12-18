@@ -1,0 +1,83 @@
+<div class="backdrop" (click)="close()">
+  <div #dialog class="dialog" role="dialog" aria-modal="true" aria-labelledby="trade-title" (click)="$event.stopPropagation()">
+    @if (step !== 'confirmation') {
+      <header>
+        <div>
+          <p class="eyebrow">{{ step === 'entry' ? (isBuy ? 'Buy order' : 'Sell order') : 'Review your order' }}</p>
+          <h2 id="trade-title">{{ isBuy ? 'Buy' : 'Sell' }} {{ symbol }}</h2>
+          <p class="company">{{ stock.companyName }}</p>
+        </div>
+        <button type="button" class="close" aria-label="Close order ticket" (click)="close()">×</button>
+      </header>
+    }
+
+    @if (step === 'entry') {
+      <app-order-ticket presentationMode="modal" [initialSide]="side" [initialSymbol]="symbol" [initialQuantity]="quantity" [initialOrderType]="orderType" [initialLimitPrice]="limitPrice" [initialStock]="stock"
+        [stockSelectionEditable]="false" (sideChange)="side = $event" (stockChange)="stock = $event"
+        (reviewRequested)="review($event)" (cancelled)="close()" />
+    } @else if (step === 'review') {
+      <p class="review-badges">
+        <span class="badge" [class.sell]="!isBuy">{{ isBuy ? 'Buy' : 'Sell' }}</span>
+        <span class="badge type">{{ orderLabel }} order</span>
+      </p>
+      <dl class="facts">
+        <div><dt>Company</dt><dd>{{ companyName || stock.companyName }} ({{ symbol }})</dd></div>
+        <div><dt>Transaction</dt><dd>{{ isBuy ? 'Buy' : 'Sell' }}</dd></div>
+        <div><dt>Order type</dt><dd>{{ orderLabel }}</dd></div>
+        <div><dt>Current market price</dt><dd>{{ money(stock.price) }}</dd></div>
+        @if (orderType === 'LIMIT' && limitPrice !== null) {
+          <div><dt>Limit price</dt><dd>{{ money(limitPrice) }}</dd></div>
+        }
+        <div><dt>Available buying power</dt><dd>{{ money(stock.cashBalance) }}</dd></div>
+        <div><dt>Available shares</dt><dd>{{ stock.sharesOwned }}</dd></div>
+        <div><dt>Quantity</dt><dd>{{ quantity }} {{ quantity === 1 ? 'share' : 'shares' }}</dd></div>
+        <div class="total"><dt>Estimated {{ isBuy ? 'cost' : 'proceeds' }}</dt><dd>{{ money(estimatedValue) }}</dd></div>
+      </dl>
+      @if (marketOpen === false) {
+        <p class="market-closed" role="status"><strong>Market is closed.</strong> If you confirm, this order will be scheduled and attempted when the market reopens. Cash or shares will be checked again at execution.</p>
+      }
+      @if (orderType === 'LIMIT') {
+        <p class="note">{{ isBuy ? 'Executes at your limit price or lower.' : 'Executes at your limit price or higher.' }} Execution is not guaranteed and the order may stay pending.</p>
+      } @else {
+        <p class="note">The final execution price may differ from the displayed quote.</p>
+      }
+      <p class="note">Nothing is executed until you explicitly confirm.</p>
+      @if (feedback !== 'idle' || message) {
+      <div class="status" [class.status-error]="feedback !== 'idle' && feedback !== 'submitting'" role="status" aria-live="polite">
+        @switch (feedback) {
+          @case ('submitting') { <strong>Submitting order…</strong> Waiting for the server to confirm. Please don’t close this window. }
+          @case ('unknown') { <strong>Order status temporarily unknown.</strong> {{ message }} }
+          @case ('insufficient-funds') { <strong>Insufficient buying power.</strong> {{ message }} }
+          @case ('insufficient-shares') { <strong>Insufficient shares.</strong> {{ message }} }
+          @case ('quote-unavailable') { <strong>Quote unavailable.</strong> {{ message }} }
+          @case ('rejected') { <strong>Order rejected.</strong> {{ message }} }
+          @default { @if (message) { {{ message }} } }
+        }
+      </div>
+      }
+      @if (!live && feedback === 'idle') { <p class="note" role="status">Live updates are reconnecting. You can still place orders; the server confirms them directly.</p> }
+      <div class="actions">
+        <button type="button" class="secondary" [disabled]="awaitingConfirmation" (click)="edit()">Edit order</button>
+        <button type="button" class="primary" data-confirm [class.sell]="!isBuy" [disabled]="submitting" [attr.aria-busy]="submitting" (click)="confirm()">
+          @if (feedback === 'submitting') { Placing order… }
+          @else if (feedback === 'unknown') { Check order status }
+          @else { Confirm {{ isBuy ? 'buy' : 'sell' }} }
+        </button>
+      </div>
+    } @else if (confirmation; as completed) {
+      <div class="confirmation" role="status" aria-live="polite">
+        <span class="success-mark" [class.pending-mark]="completed.status === 'PENDING'" aria-hidden="true">{{ completed.status === 'PENDING' ? '◷' : '✓' }}</span>
+        <p class="eyebrow">{{ completed.status === 'PENDING' ? 'Limit order placed' : 'Order complete' }} · Demo trade</p>
+        <h2 id="trade-title">{{ completed.status === 'PENDING' ? 'Awaiting execution' : 'Your order was executed' }}</h2>
+        <p class="company">{{ completed.side }} {{ completed.quantity }} {{ completed.symbol }} · {{ companyName }}</p>
+        <dl class="facts">
+          <div><dt>Order ID</dt><dd>{{ completed.orderId }}</dd></div>
+          <div><dt>Status</dt><dd>{{ completed.status }}</dd></div>
+          <div><dt>Order type</dt><dd>{{ completed.orderType }}{{ completed.limitPrice === null ? '' : ' · ' + money(completed.limitPrice) }}</dd></div>
+          @if (completed.unitPrice !== null) { <div><dt>Execution price</dt><dd>{{ money(completed.unitPrice) }}</dd></div> }
+        </dl>
+        <button type="button" class="primary done-button" (click)="close()">Done</button>
+      </div>
+    }
+  </div>
+</div>

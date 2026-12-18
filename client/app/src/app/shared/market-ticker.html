@@ -1,0 +1,62 @@
+<section class="markets" aria-labelledby="markets-heading">
+  <div class="markets-row">
+    <header class="markets-head">
+      <svg class="markets-icon" [class.closed]="!open()" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="2.4"></circle>
+        <path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"></path>
+      </svg>
+      <div class="markets-title">
+        <h2 id="markets-heading">US Markets</h2>
+        @if (data()) {
+          <span class="market-status" role="status">{{ open() ? 'Market open' : 'Market closed' }}</span>
+        }
+      </div>
+    </header>
+
+    @if (data(); as m) {
+      <div class="ticker">
+        <div #scroller class="ticker-scroller" [class.fade-start]="canScrollPrev()" [class.fade-end]="canScrollNext()" role="region" aria-label="US markets ticker, scrollable" tabindex="0" (scroll)="measure()">
+          <ul class="ticker-track">
+            @for (i of items(); track i.symbol) {
+              <li class="ticker-item" [attr.data-tone]="tone(i.change)">
+                <span class="visually-hidden">{{ summary(i) }}</span>
+                <div class="ticker-visual" aria-hidden="true">
+                  <div class="ticker-text">
+                    <span class="ticker-name">{{ displayName(i) }}</span>
+                    @if (i.value == null) {
+                      <strong class="unavailable">Unavailable</strong>
+                    } @else {
+                      <strong class="ticker-value" appPriceFlash [priceFlashValue]="i.value" [priceFlashReset]="baselineRevision()"><app-rolling-price [value]="i.value" format="number" [resetAnimation]="baselineRevision()" /></strong>
+                      <span class="ticker-change">
+                        <app-rolling-price [value]="i.change" format="number" [signed]="true" />
+                        <app-rolling-price [value]="i.changePercent" format="number" [signed]="true" suffix="%" />
+                      </span>
+                    }
+                  </div>
+                  @if (i.value != null) {
+                    <app-sparkline [data]="sparks()[i.proxySymbol] ?? null" [positive]="(i.change ?? 0) >= 0" [endDot]="true" [label]="sparkLabel(i)" />
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
+        @if (items().length > 1) {
+          <div class="ticker-nav">
+            <button class="ticker-button" type="button" aria-label="Scroll US markets ticker back" [disabled]="!canScrollPrev()" (click)="scrollBy(-1)">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m14.5 6-6 6 6 6"></path></svg>
+            </button>
+            <button class="ticker-button" type="button" aria-label="Scroll US markets ticker forward" [disabled]="!canScrollNext()" (click)="scrollBy(1)">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9.5 6 6 6-6 6"></path></svg>
+            </button>
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="markets-state" [attr.role]="failed() ? 'alert' : 'status'">{{ failed() ? 'Market data is unavailable right now. We’ll keep trying.' : 'Loading markets…' }}</div>
+    }
+  </div>
+  @if (data(); as m) {
+    <p class="markets-note">{{ m.source }}@if (m.updatedAt) { Updated {{ m.updatedAt | date:'shortTime' }}. }</p>
+  }
+</section>

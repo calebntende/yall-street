@@ -1,0 +1,33 @@
+:host {
+  display: block;
+  --buy: var(--color-positive);
+  --sell: var(--color-negative);
+}
+.side-legend { display: flex; gap: 18px; margin: 16px 0 0; padding: 0; list-style: none; }
+.side-legend li { display: flex; align-items: center; gap: 7px; color: var(--color-text); font-size: .78rem; font-weight: 600; }
+.swatch { width: 12px; height: 12px; border-radius: 4px; }
+.swatch.buy, .segment.buy { background: linear-gradient(180deg, color-mix(in srgb, var(--buy) 82%, white), var(--buy)); }
+.swatch.sell, .segment.sell { background: linear-gradient(180deg, color-mix(in srgb, var(--sell) 82%, white), var(--sell)); }
+
+.ranking-bars { display: grid; gap: 14px; margin: 16px 0 0; padding: 0; list-style: none; }
+.ranking-bars li { display: grid; grid-template-columns: 22px 78px minmax(0, 1fr) 48px; align-items: center; gap: 12px; }
+.bar-rank { color: var(--color-muted); font-size: .78rem; font-variant-numeric: tabular-nums; text-align: center; }
+.bar-symbol { display: flex; align-items: center; gap: 7px; color: var(--color-text); font-size: .92rem; font-weight: 700; letter-spacing: .02em; }
+.symbol-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.bar-track { display: block; height: 32px; }
+.bar-stack { display: flex; height: 100%; gap: 2px; min-width: 6px; transition: width .35s ease; }
+.segment { position: relative; display: block; min-width: 6px; cursor: default; outline: none; transition: width .35s ease, filter .15s ease; }
+.segment:hover, .segment:focus-visible { filter: brightness(1.1); }
+.segment::after {
+  content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; z-index: 3; padding: 5px 9px;
+  transform: translate(-50%, 4px); border-radius: 7px; background: var(--color-text); color: var(--color-surface);
+  font-size: .74rem; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s ease, transform .12s ease;
+}
+.segment:hover::after, .segment:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.segment:first-child { border-radius: 9px 0 0 9px; }
+.segment:last-child { border-radius: 0 9px 9px 0; }
+.segment:only-child { border-radius: 9px; }
+.bar-total { display: grid; justify-items: end; line-height: 1.2; }
+.bar-total strong { color: var(--color-text); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.bar-total small { color: var(--color-muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .bar-stack, .segment { transition: none; } }

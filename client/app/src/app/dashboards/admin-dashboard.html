@@ -1,0 +1,199 @@
+<main class="admin-page">
+  <section class="page-heading" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">Administrator workspace</p>
+      <h1 id="page-title">Admin overview</h1>
+      <p class="subheading">Platform activity at a glance. Use the links above to look up clients and orders.</p>
+    </div>
+    <div class="heading-meta">
+      @if (showConnectionStatus) {
+        <span class="connection-status" [attr.data-state]="connection" role="status">{{ connection }} · {{ connectionDetail }}</span>
+      }
+      <span class="access-label">Read-only access</span>
+    </div>
+  </section>
+
+  @if (metricsLoading) {
+    <div class="state-message metrics-state" role="status">Loading admin metrics…</div>
+  } @else if (metricsError) {
+    <div class="state-message error-state metrics-state" role="alert">
+      <span>{{ metricsError }}</span>
+      <button class="secondary-button" type="button" (click)="loadDashboardMetrics()">Retry</button>
+    </div>
+  } @else if (metrics; as summary) {
+    <section class="metric-grid" aria-label="Platform metrics">
+      <article class="metric-card">
+        <p>Active users</p>
+        <strong [class]="flashClass('activeUsers')"><app-rolling-price [value]="summary.activeUsers" format="number" [fractionDigits]="0" /></strong>
+        <span class="metric-change"
+          [class.positive]="changeTone(summary.activeUsers, summary.activeUsersYesterday) === 'positive'"
+          [class.negative]="changeTone(summary.activeUsers, summary.activeUsersYesterday) === 'negative'"
+          [class.neutral]="changeTone(summary.activeUsers, summary.activeUsersYesterday) === 'neutral'">
+          {{ changeLabel(summary.activeUsers, summary.activeUsersYesterday) }}
+        </span>
+        <small>All client accounts</small>
+      </article>
+      <article class="metric-card">
+        <p>Orders placed today</p>
+        <strong [class]="flashClass('orders')"><app-rolling-price [value]="summary.ordersToday" format="number" [fractionDigits]="0" /></strong>
+        <span class="metric-change"
+          [class.positive]="changeTone(summary.ordersToday, summary.ordersYesterday) === 'positive'"
+          [class.negative]="changeTone(summary.ordersToday, summary.ordersYesterday) === 'negative'"
+          [class.neutral]="changeTone(summary.ordersToday, summary.ordersYesterday) === 'neutral'">
+          {{ changeLabel(summary.ordersToday, summary.ordersYesterday) }}
+        </span>
+        <small>Compared with yesterday</small>
+      </article>
+      <article class="metric-card">
+        <p>Open alerts</p>
+        <strong [class]="flashClass('alerts')"><app-rolling-price [value]="openAlerts ?? alerts.length" format="number" [fractionDigits]="0" /></strong>
+        <span class="metric-change" [class.negative]="(openAlerts ?? alerts.length) > 0" [class.positive]="(openAlerts ?? alerts.length) === 0">
+          {{ (openAlerts ?? alerts.length) ? 'Needs attention' : 'All clear' }}
+        </span>
+        <small>Rejected or stuck orders</small>
+      </article>
+    </section>
+  }
+
+  <section class="panel trade-activity-panel" aria-labelledby="trade-activity-title" aria-live="polite">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Platform activity · committed trades</p>
+        <h2 id="trade-activity-title">Trading activity</h2>
+      </div>
+      <span class="order-count">{{ recentTrades.length }} recent trades</span>
+    </div>
+    @if (tradesLoading && !recentTrades.length) {
+      <p class="state-message" role="status">Loading recent trades…</p>
+    } @else if (tradesError && !recentTrades.length) {
+      <p class="state-message error-state" role="alert">{{ tradesError }}</p>
+    } @else if (!recentTrades.length) {
+      <p class="state-message" role="status">No executed trades yet.</p>
+    } @else {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Recent platform trades">
+        <table class="order-table">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Ticker</th>
+              <th>Side</th>
+              <th>Order type</th>
+              <th class="numeric">Quantity</th>
+              <th class="numeric">Execution price</th>
+              <th class="numeric">Amount</th>
+              <th>Account</th>
+              <th>Status</th>
+              <th>Executed</th>
+              <th>Settlement</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (trade of displayedRecentTrades; track trade.tradeId) {
+              <tr>
+                <td>@if (trade.orderId != null) { <a [routerLink]="['/admin/orders', trade.orderId]">#{{ trade.orderId }}</a> } @else { — }</td>
+                <td class="symbol-cell">{{ trade.stockSymbol }}</td>
+                <td>{{ trade.tradeType }}</td>
+                <td>{{ trade.orderType }}{{ trade.limitPrice == null ? '' : ' · ' + formatCurrency(trade.limitPrice) }}</td>
+                <td class="numeric">{{ trade.quantity }}</td>
+                <td class="numeric">{{ formatCurrency(trade.executionPrice) }}</td>
+                <td class="numeric">{{ formatCurrency(trade.totalAmount) }}</td>
+                <td>{{ trade.accountId }}</td>
+                <td><span class="status-badge status-executed">{{ tradeStatus(trade) }}</span></td>
+                <td><time [attr.datetime]="trade.executionTimestamp">{{ tradeTime(trade.executionTimestamp) }}</time></td>
+                <td>@if (trade.settledAt) { <time [attr.datetime]="trade.settledAt">{{ tradeTime(trade.settledAt) }}</time> } @else { — }</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (recentTradesPageCount > 1) {
+        <nav class="trade-pagination" aria-label="Recent trades pages">
+          <button type="button" aria-label="Previous recent trades" [disabled]="recentTradesPage === 0" (click)="changeRecentTradesPage(-1)">←</button>
+          <span aria-live="polite">{{ recentTradesRangeLabel }}</span>
+          <button type="button" aria-label="Next recent trades" [disabled]="recentTradesPage >= recentTradesPageCount - 1" (click)="changeRecentTradesPage(1)">→</button>
+        </nav>
+      }
+    }
+  </section>
+
+  <section class="panel limit-orders-panel" aria-labelledby="limit-orders-title" aria-live="polite">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Awaiting price trigger</p>
+        <h2 id="limit-orders-title">Open limit orders</h2>
+      </div>
+      <span class="order-count">{{ openLimitOrders.length }} shown</span>
+    </div>
+    @if (limitOrdersError) {
+      <p class="state-message error-state" role="alert">
+        <span>{{ limitOrdersError }}</span>
+        <button class="secondary-button" type="button" (click)="retryOpenLimitOrders()">Retry</button>
+      </p>
+    } @else if (limitOrdersLoading && !openLimitOrders.length) {
+      <p class="state-message" role="status">Loading open limit orders…</p>
+    } @else if (!openLimitOrders.length) {
+      <p class="state-message" role="status">No open limit orders.</p>
+    } @else {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Open limit orders">
+        <table class="order-table">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Client</th>
+              <th>Ticker</th>
+              <th>Side</th>
+              <th class="numeric">Quantity</th>
+              <th class="numeric">Limit price</th>
+              <th>Status</th>
+              <th>Submitted</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (order of openLimitOrders; track order.orderId) {
+              <tr>
+                <td><a [routerLink]="['/admin/orders', order.orderId]">#{{ order.orderId }}</a></td>
+                <td>{{ order.username }}</td>
+                <td class="symbol-cell">{{ order.symbol }}</td>
+                <td>{{ order.side }}</td>
+                <td class="numeric">{{ formatQuantity(order.quantity) }}</td>
+                <td class="numeric">{{ formatCurrency(order.limitPrice) }}</td>
+                <td><span class="status-badge status-pending">{{ order.status }}</span></td>
+                <td><time [attr.datetime]="order.submittedAt">{{ orderTime(order.submittedAt) }}</time></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="panel alerts-panel" aria-labelledby="alerts-title">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Incidents &amp; alerts</p>
+        <h2 id="alerts-title">Alert board</h2>
+      </div>
+      <span class="order-count">{{ alerts.length }} {{ alerts.length === 1 ? 'alert' : 'alerts' }}</span>
+    </div>
+    @if (!alertsLoaded) {
+      <p class="state-message" role="status">Loading alerts…</p>
+    } @else if (!alerts.length) {
+      <p class="state-message" role="status">No open incidents. Rejected or stuck orders will appear here.</p>
+    } @else {
+      <ul class="alert-list">
+        @for (alert of alerts; track $index) {
+          <li [class]="'alert-item severity-' + alert.severity.toLowerCase()">
+            <span class="alert-badge">{{ alert.severity }}</span>
+            <div class="alert-body"><strong>{{ alert.title }}</strong><span>{{ alert.detail }}</span></div>
+            <time [attr.datetime]="alert.occurredAt">{{ alertTime(alert.occurredAt) }}</time>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</main>
+
+<footer class="site-footer">
+  <span>Client information is confidential. Order history is available to administrators only.</span>
+  <span>© 2026 Y’all St.</span>
+</footer>

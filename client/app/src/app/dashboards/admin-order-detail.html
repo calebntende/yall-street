@@ -1,0 +1,48 @@
+<main class="admin-page">
+  <section class="page-heading" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">Administrator workspace</p>
+      <h1 id="page-title">Order details</h1>
+      <p class="subheading">Full details for this order.</p>
+    </div>
+    <span class="access-label">Read-only access</span>
+  </section>
+
+  <section class="panel" aria-labelledby="order-title">
+    @if (loading) {
+      <p class="state-message" role="status">Loading order…</p>
+    } @else if (error) {
+      <p class="error-message" role="alert">{{ error }}</p>
+      <a class="primary-button" routerLink="/admin/clients">← Back to clients</a>
+    } @else if (order; as order) {
+      <div class="detail-heading">
+        <div>
+          <p class="eyebrow">Order #{{ order.orderId }} · Client {{ order.username }}</p>
+          <h2 id="order-title">{{ order.symbol }} {{ order.side === 'BUY' ? 'buy' : 'sell' }}</h2>
+        </div>
+        <span class="status-badge" [class]="'status-badge status-' + order.status.toLowerCase()">{{ statusLabel(order) }}</span>
+      </div>
+      <dl class="detail-grid">
+        <div><dt>Order number</dt><dd>{{ order.orderId }}</dd></div>
+        <div><dt>Client</dt><dd>{{ order.username }}</dd></div>
+        <div><dt>Status</dt><dd>{{ statusLabel(order) }}</dd></div>
+        <div><dt>Side</dt><dd>{{ order.side }}</dd></div>
+        <div><dt>Order type</dt><dd>{{ order.orderType }}{{ order.limitPrice == null ? '' : ' · $' + formatNumber(order.limitPrice) }}</dd></div>
+        <div><dt>Symbol</dt><dd>{{ order.symbol }}</dd></div>
+        <div><dt>Quantity</dt><dd>{{ formatQuantity(order.quantity) }}</dd></div>
+        <div><dt>Unit price</dt><dd>{{ order.unitPrice == null ? '—' : '$' + formatNumber(order.unitPrice) }}</dd></div>
+        <div><dt>Total</dt><dd>{{ order.totalAmount == null ? '—' : '$' + formatNumber(order.totalAmount) }}</dd></div>
+        @for (line of statusTimes(order); track line.label) { <div><dt>{{ line.label }}</dt><dd>{{ line.value }}</dd></div> }
+      </dl>
+      @if (order.rejectionReason) {
+        <p class="rejection-reason"><strong>Reason:</strong> {{ order.rejectionReason }}</p>
+      }
+      <p><a class="secondary-button" [routerLink]="['/admin/clients']">← Back to clients</a></p>
+    }
+  </section>
+</main>
+
+<footer class="site-footer">
+  <span>Client information is confidential. Order history is available to administrators only.</span>
+  <span>© 2026 Y’all St.</span>
+</footer>
